@@ -94,6 +94,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);
 .btn.primary{background:var(--acc);color:#1a1508;border-color:var(--acc);font-weight:600}
 .btn.primary:hover{background:var(--acc2)}
 .btn.primary svg{color:#1a1508}
+.btn.compact{width:34%;min-width:84px;margin-left:auto;padding:5px 7px;font-size:10.5px}
+.btn.primary.jumbo{min-height:46px;padding:12px 14px;font-size:13px;letter-spacing:.01em}
+.btn.primary.jumbo svg{width:16px;height:16px;flex-basis:16px}
 .btn2{display:flex;gap:7px}
 .btn2 .btn{margin-top:7px}
 .note{color:var(--tx2);font-size:10.5px;line-height:1.6;padding:6px 0 0}
@@ -468,15 +471,23 @@ precision highp float;
 in vec2 vP;
 out vec4 outColor;
 uniform vec3  uTop, uBot;
-uniform vec2  uShC, uShR;
+uniform vec2  uShC, uShX, uShY;
 uniform float uShSoft, uShStr;
 uniform float uBgGrain, uAlpha, uTime;
 uniform vec2  uRes;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 void main(){
   vec3 c = mix(uBot, uTop, pow(clamp(vP.y,0.0,1.0), 0.85));
-  vec2 d = (gl_FragCoord.xy - uShC)/max(uShR, vec2(1.0));
-  float sh = 1.0 - smoothstep(1.0-uShSoft, 1.0+uShSoft*1.6, length(d));
+  vec2 q = gl_FragCoord.xy - uShC;
+  float det = uShX.x*uShY.y - uShX.y*uShY.x;
+  if(abs(det) < 1e-3) det = det < 0.0 ? -1e-3 : 1e-3;
+  vec2 d = vec2(
+    (q.x*uShY.y - q.y*uShY.x)/det,
+    (uShX.x*q.y - uShX.y*q.x)/det
+  );
+  float edge = max(abs(d.x), abs(d.y));
+  float feather = max(uShSoft*0.16, 0.012);
+  float sh = 1.0 - smoothstep(1.0-feather, 1.0+feather*1.6, edge);
   c *= 1.0 - sh*uShStr;
   c = pow(clamp(c,0.0,4.0), vec3(1.0/2.2));
   c += (h21(gl_FragCoord.xy + fract(uTime)*7.0)-0.5)*uBgGrain*0.10;
@@ -565,7 +576,7 @@ const P = {
   rough:0.74, spec:0.45, fiber:0.35, fiberDense:0.45, aging:0.12, stain:0.10, ao:1.00,
   lightAz:-52, lightEl:30, keyInt:1.60, amb:0.44, warm:0.50,
   ink:1.00, fit:'cover',
-  bgTop:'#2b2f36', bgBot:'#141518', shStr:0.55, shSoft:0.55,
+  bgTop:'#2b2f36', bgBot:'#141518', shGap:0.17, shSize:1.08, shStr:0.55, shSoft:0.55,
   grain:0.30, vign:0.35, quality:'high', view:'full',
   seed: Math.random()*80+1, zoom:1.00, exp:2
 };
@@ -586,6 +597,14 @@ const K = (k,t) => ({y:'k', k, t});
 const B = (t,act,icon,cls) => ({y:'b', t, act, icon, cls});
 
 const SECTIONS = [
+ {t:'海報圖片', items:[
+   B('選一張圖當海報','pick','img'),
+   {y:'file'},
+   {y:'name'},
+   S('fit','填滿方式',[['cover','裁切填滿'],['contain','完整放入']]),
+   R('ink','印刷濃度',0,1,0.01),
+   B('拿掉圖片','clearimg','x','compact'),
+ ]},
  {t:'預設樣式', items:[
    S('preset','套一個', [['new','剛印好的海報'],['half','對折收藏'],['grid8','八格老海報'],
      ['crushed','揉過再攤平'],['kraft','牛皮紙'],['news','報紙'],['tracing','描圖紙'],['flat','完全平的']]),
@@ -638,28 +657,23 @@ const SECTIONS = [
    R('keyInt','主光強度',0,3,0.01),
    R('amb','環境光',0,1.5,0.01),
    R('warm','色溫（暖↔冷）',0,1,0.01),
- ]},
- {t:'海報圖片', items:[
-   B('選一張圖當海報','pick','img'),
-   {y:'file'},
-   {y:'name'},
-   S('fit','填滿方式',[['cover','裁切填滿'],['contain','完整放入']]),
-   R('ink','印刷濃度',0,1,0.01),
-   B('拿掉圖片','clearimg','x'),
+   R('vign','暗角',0,1,0.01),
  ]},
  {t:'背景與畫面', items:[
    C('bgTop','背景 上'),
    C('bgBot','背景 下'),
+   R('shSize','影子縮放',0.5,1.6,0.01),
+   R('shGap','影子間距',0,0.5,0.01),
    R('shStr','影子濃度',0,1,0.01),
    R('shSoft','影子柔邊',0.05,1,0.01),
    R('grain','底片顆粒',0,1,0.01),
-   R('vign','暗角',0,1,0.01),
  ]},
  {t:'輸出', items:[
    S('quality','畫質',[['high','高'],['mid','中'],['low','低（卡的話選這個）']]),
    S('view','檢視',[['full','完成品'],['paper','只看紙（看摺痕用）']]),
    S('exp','存檔倍率',[[1,'1x 螢幕大小'],[2,'2x'],[3,'3x'],[4,'4x（大檔）']]),
-   B('存成 PNG','png','down','primary'),
+   B('存成 JPG','jpg','down','primary jumbo'),
+   B('存成 WEBP','webp','down'),
    B('存成 PNG（透明背景）','pngT','down'),
    B('全部重來','resetAll','reset'),
  ]},
@@ -945,18 +959,23 @@ function render(now, transparent){
   if(!transparent){
     const mvp = mul(M4(), proj, mul(M4(), view, model));
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    const corners=[];
     [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(c=>{
       const p = xform(mvp,[c[0]*s[0]/2, c[1]*s[1]/2, 0]);
       const px=(p[0]/p[3]*0.5+0.5)*W, py=(p[1]/p[3]*0.5+0.5)*H;
+      corners.push([px,py]);
       x0=Math.min(x0,px); x1=Math.max(x1,px); y0=Math.min(y0,py); y1=Math.max(y1,py);
     });
-    const off = 0.17*Math.max(x1-x0, y1-y0);
+    const off = P.shGap*Math.max(x1-x0, y1-y0);
+    const p0=corners[0], p1=corners[1], p2=corners[2], p3=corners[3];
+    const shX=[((p1[0]-p0[0])+(p2[0]-p3[0]))*0.25*P.shSize, ((p1[1]-p0[1])+(p2[1]-p3[1]))*0.25*P.shSize];
+    const shY=[((p3[0]-p0[0])+(p2[0]-p1[0]))*0.25*P.shSize, ((p3[1]-p0[1])+(p2[1]-p1[1]))*0.25*P.shSize];
     gl.disable(gl.DEPTH_TEST);
     CUR=BG; gl.useProgram(BG); gl.bindVertexArray(bgVao);
     U3f('uTop', top[0]*1.15+0.012, top[1]*1.15+0.012, top[2]*1.15+0.012);
     U3f('uBot', bot[0]*1.15+0.006, bot[1]*1.15+0.006, bot[2]*1.15+0.006);
-    U2f('uShC', (x0+x1)/2 - L[0]*off, (y0+y1)/2 - L[1]*off);
-    U2f('uShR', (x1-x0)*0.60, (y1-y0)*0.60);
+    U2f('uShC', (p0[0]+p1[0]+p2[0]+p3[0])/4 - L[0]*off, (p0[1]+p1[1]+p2[1]+p3[1])/4 - L[1]*off);
+    U2f('uShX', shX[0], shX[1]); U2f('uShY', shY[0], shY[1]);
     U1f('uShSoft', P.shSoft); U1f('uShStr', P.shStr);
     U1f('uBgGrain', P.grain); U1f('uAlpha', 1.0); U1f('uTime', t);
     U2f('uRes', W, H);
@@ -1042,13 +1061,52 @@ function exportPNG(transparent){
   a.href=url; a.click();
   toast('已存出 PNG（在你的「下載」資料夾）');
 }
+function exportJPG(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const ow=cv.width, oh=cv.height;
+  cv.width  = Math.round(cv.clientWidth  * dpr * P.exp);
+  cv.height = Math.round(cv.clientHeight * dpr * P.exp);
+  render(performance.now(), false);
+  let url;
+  const quality = P.quality==='high' ? 0.94 : P.quality==='mid' ? 0.84 : 0.70;
+  try { url = cv.toDataURL('image/jpeg', quality); }
+  catch(e){ toast('存檔失敗：'+e.message); cv.width=ow; cv.height=oh; return; }
+  cv.width=ow; cv.height=oh;
+  const a=document.createElement('a');
+  const st=new Date(), pad=n=>String(n).padStart(2,'0');
+  a.download='paper_'+st.getFullYear()+pad(st.getMonth()+1)+pad(st.getDate())+'_'
+             +pad(st.getHours())+pad(st.getMinutes())+pad(st.getSeconds())+'.jpg';
+  a.href=url; a.click();
+  toast('已存出 JPG（在你的「下載」資料夾）');
+}
+function exportWEBP(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const ow=cv.width, oh=cv.height;
+  cv.width  = Math.round(cv.clientWidth  * dpr * P.exp);
+  cv.height = Math.round(cv.clientHeight * dpr * P.exp);
+  render(performance.now(), false);
+  let url;
+  const quality = P.quality==='high' ? 0.94 : P.quality==='mid' ? 0.84 : 0.70;
+  try { url = cv.toDataURL('image/webp', quality); }
+  catch(e){ toast('存檔失敗：'+e.message); cv.width=ow; cv.height=oh; return; }
+  cv.width=ow; cv.height=oh;
+  if(!url.startsWith('data:image/webp')){ toast('這台瀏覽器無法輸出 WEBP'); return; }
+  const a=document.createElement('a');
+  const st=new Date(), pad=n=>String(n).padStart(2,'0');
+  a.download='paper_'+st.getFullYear()+pad(st.getMonth()+1)+pad(st.getDate())+'_'
+             +pad(st.getHours())+pad(st.getMinutes())+pad(st.getSeconds())+'.webp';
+  a.href=url; a.click();
+  toast('已存出 WEBP（在你的「下載」資料夾）');
+}
 
 const ACT = {
   reseed(){ P.seed = Math.random()*80+1; pushHist(); toast('換了一種皺法'); },
   pick(){ document.getElementById('fileIn').click(); },
   unfold(){ FOLDS.forEach(f=>f.a=0); pushHist(); toast('四個角都攤平了'); },
   clearimg(){ useImg(DEF_IMG, '目前：內建示範海報'); pushHist(); },
+  jpg(){ exportJPG(); },
   png(){ exportPNG(false); },
+  webp(){ exportWEBP(); },
   pngT(){ exportPNG(true); },
   resetAll(){ Object.assign(P, JSON.parse(JSON.stringify(DEFAULTS))); FOLDS.forEach(f=>{f.a=0;f.x=0;f.y=0;});
     P.seed=Math.random()*80+1; REFRESH.forEach(f=>f()); buildMesh(); pushHist(); toast('全部回到出廠設定'); }
