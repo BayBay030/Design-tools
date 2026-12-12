@@ -206,5 +206,5 @@ hoverImage: '/card-holo-hover.jpg',
 | — | 作品身分證 Art Work ID | 外連 |
 | — | 語音跑馬燈 InstaWords | 外連（instawords.vercel.app，原始碼在 `C:\Bay\Claude語音跑馬燈`） |
 
-`paper-poster` 在 `D:\創世神 World!\paper-poster\` 還有一份舊的獨立版本 —
+`paper-poster` 在 `D:\創世神World\paper-poster\` 還有一份舊的獨立版本 —
 **以本站這份為主**，功能要改就改這裡，那份只當備份。

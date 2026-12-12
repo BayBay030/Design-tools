@@ -7,7 +7,7 @@ const widgets = [
         title: 'DIY 圖樣生成器',
         description: '上傳 PNG 圖片，快速生成各種可愛的背景圖樣與無縫圖樣Pattern素材。',
         image: '/card-pattern.png',
-        hoverImage: '/card-pattern-hover.png',
+        hoverImage: '/card-pattern-hover.jpg',
         path: './diy-pattern-generator/index.html',
     },
     {
@@ -47,6 +47,7 @@ const widgets = [
         title: 'gif maker',
         description: '把圖片快速做成 gif 動圖。',
         image: '/card-gif.png',
+        hoverImage: '/card-gif-hover.jpg',
         path: './gif-maker/index.html',
     },
     {
@@ -62,6 +63,7 @@ const widgets = [
         title: 'STL 3D 模型檢視器',
         description: '上傳 STL / STEP 檔即時預覽，量測尺寸、體積與列印重量，可匯出 STL 或錄製 360° 展示影片。',
         image: '/card-stl.png',
+        hoverImage: '/card-stl-hover.jpg',
         path: './stl-viewer/index.html',
     },
     {
@@ -69,7 +71,7 @@ const widgets = [
         title: '90s 復古像素轉換器',
         description: '把照片變成 90 年代電腦點陣風格，可調抖動網點、色深壓縮、故障特效與復古調色盤。',
         image: '/card-pixel.png',
-        hoverImage: '/card-pixel-hover.png',
+        hoverImage: '/card-pixel-hover.jpg',
         path: './90s-retro-pixel-studio/index.html',
     },
     {

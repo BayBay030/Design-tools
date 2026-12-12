@@ -1,0 +1,7 @@
+/* Tailwind 改用專案裡打包的版本，不再連 cdn.tailwindcss.com
+   （原本沒網路或 CDN 被擋，整個版面會垮掉） */
+@import "tailwindcss";
+
+/* v4 會自己找來源檔，這裡明寫一次比較保險 */
+@source "./App.tsx";
+@source "./index.html";
