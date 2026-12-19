@@ -13,9 +13,11 @@ import {
   GripHorizontal,
   FlipHorizontal,
   FlipVertical,
-  RotateCcw
+  RotateCcw,
+  RotateCw,
+  Maximize2
 } from 'lucide-react';
-import { ImageFile, CollageSettings, ImageTransform } from './types';
+import { ImageFile, CollageSettings, ImageTransform, MIN_CANVAS, MAX_CANVAS } from './types';
 import { loadImage } from './utils/image';
 
 const ASPECT_RATIO_PRESETS = [
@@ -25,6 +27,59 @@ const ASPECT_RATIO_PRESETS = [
   { label: '2:3 專業', value: 0.66 },
   { label: '16:9 寬螢幕', value: 1.77 },
 ];
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+// Single source of truth for grid geometry — the renderer, the click hit-test and
+// the size badge all read from here, so they can never disagree.
+//
+// Cell SHAPE always comes from itemAspectRatio. Resizing the canvas never squashes
+// a cell: the grid is scaled to fit and centred, and the leftover becomes background.
+// Gap and padding stay at the absolute px the sliders say.
+const getLayout = (config: CollageSettings) => {
+  const baseRes = 1200;
+  const naturalCellW = baseRes / config.columns;
+  const naturalCellH = naturalCellW / config.itemAspectRatio;
+
+  const gapsW = (config.columns - 1) * config.gap;
+  const gapsH = (config.rows - 1) * config.gap;
+
+  const presetWidth = config.columns * naturalCellW + gapsW + config.padding * 2;
+  const presetHeight = config.rows * naturalCellH + gapsH + config.padding * 2;
+
+  const totalWidth = config.sizeMode === 'custom'
+    ? clamp(Math.round(config.canvasWidth), MIN_CANVAS, MAX_CANVAS)
+    : presetWidth;
+  const totalHeight = config.sizeMode === 'custom'
+    ? clamp(Math.round(config.canvasHeight), MIN_CANVAS, MAX_CANVAS)
+    : presetHeight;
+
+  // Room left for the cells themselves once gaps and padding are taken out.
+  const availW = totalWidth - gapsW - config.padding * 2;
+  const availH = totalHeight - gapsH - config.padding * 2;
+
+  // Uniform scale — same factor on both axes, so the cell ratio is preserved.
+  const fit = Math.max(
+    0.01,
+    Math.min(availW / (config.columns * naturalCellW), availH / (config.rows * naturalCellH))
+  );
+
+  const cellWidth = Math.max(10, naturalCellW * fit);
+  const cellHeight = Math.max(10, naturalCellH * fit);
+
+  const gridW = config.columns * cellWidth + gapsW;
+  const gridH = config.rows * cellHeight + gapsH;
+
+  return {
+    cellWidth,
+    cellHeight,
+    totalWidth,
+    totalHeight,
+    // Centre the grid; in preset mode this works out to exactly `padding`.
+    offsetX: (totalWidth - gridW) / 2,
+    offsetY: (totalHeight - gridH) / 2
+  };
+};
 
 const App: React.FC = () => {
   const [images, setImages] = useState<ImageFile[]>([]);
@@ -39,16 +94,31 @@ const App: React.FC = () => {
     quality: 0.95,
     borderRadius: 12,
     borderWidth: 0,
-    borderColor: '#ffffff'
+    borderColor: '#ffffff',
+    sizeMode: 'preset',
+    canvasWidth: 1260,
+    canvasHeight: 1260
   });
 
   const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
   const [draggedThumbnailIdx, setDraggedThumbnailIdx] = useState<number | null>(null);
-  
+  const [resizeDir, setResizeDir] = useState<'e' | 's' | 'se' | null>(null);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStartRef = useRef<{ x: number, y: number, initialX: number, initialY: number } | null>(null);
+  // Display scale is frozen when a resize starts: the canvas is normally shrunk by CSS
+  // to fit, so recomputing it mid-drag would feed back into itself and run away.
+  const resizeRef = useRef<{
+    dir: 'e' | 's' | 'se',
+    startX: number,
+    startY: number,
+    startW: number,
+    startH: number,
+    viewScale: number
+  } | null>(null);
 
   const selectedImage = images.find(img => img.id === selectedId);
+  const layout = getLayout(settings);
 
   // Core drawing logic separated from state to allow export without highlights
   const renderCollage = async (
@@ -60,12 +130,7 @@ const App: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const baseRes = 1200; 
-    const cellWidth = baseRes / config.columns;
-    const cellHeight = cellWidth / config.itemAspectRatio;
-    
-    const totalWidth = (config.columns * cellWidth) + ((config.columns - 1) * config.gap) + (config.padding * 2);
-    const totalHeight = (config.rows * cellHeight) + ((config.rows - 1) * config.gap) + (config.padding * 2);
+    const { cellWidth, cellHeight, totalWidth, totalHeight, offsetX, offsetY } = getLayout(config);
 
     canvas.width = totalWidth;
     canvas.height = totalHeight;
@@ -78,8 +143,8 @@ const App: React.FC = () => {
       const row = Math.floor(i / config.columns);
       const imgObj = imageList[i];
 
-      const x = config.padding + (col * (cellWidth + config.gap));
-      const y = config.padding + (row * (cellHeight + config.gap));
+      const x = offsetX + (col * (cellWidth + config.gap));
+      const y = offsetY + (row * (cellHeight + config.gap));
 
       try {
         const img = await loadImage(imgObj.preview);
@@ -108,8 +173,9 @@ const App: React.FC = () => {
         const centerY = y + cellHeight / 2 + imgObj.transform.translateY;
 
         ctx.translate(centerX, centerY);
+        ctx.rotate((imgObj.transform.rotate || 0) * Math.PI / 180);
         ctx.scale(imgObj.transform.flipX ? -1 : 1, imgObj.transform.flipY ? -1 : 1);
-        
+
         ctx.drawImage(
           img, 
           -drawWidth / 2, 
@@ -157,7 +223,7 @@ const App: React.FC = () => {
           width: img.width, 
           height: img.height, 
           aspectRatio: img.width / img.height,
-          transform: { scale: 1, translateX: 0, translateY: 0, flipX: false, flipY: false }
+          transform: { scale: 1, translateX: 0, translateY: 0, flipX: false, flipY: false, rotate: 0 }
         });
       } catch (err) {
         console.error("Failed to load image", err);
@@ -222,15 +288,13 @@ const App: React.FC = () => {
     const cx = (clientX - rect.left) * scaleX;
     const cy = (clientY - rect.top) * scaleY;
 
-    const baseRes = 1200 / settings.columns;
-    const cellWidth = baseRes;
-    const cellHeight = cellWidth / settings.itemAspectRatio;
+    const { cellWidth, cellHeight, offsetX, offsetY } = getLayout(settings);
 
     for (let i = 0; i < images.length; i++) {
       const col = i % settings.columns;
       const row = Math.floor(i / settings.columns);
-      const x = settings.padding + (col * (cellWidth + settings.gap));
-      const y = settings.padding + (row * (cellHeight + settings.gap));
+      const x = offsetX + (col * (cellWidth + settings.gap));
+      const y = offsetY + (row * (cellHeight + settings.gap));
 
       if (cx >= x && cx <= x + cellWidth && cy >= y && cy <= y + cellHeight) {
         setSelectedId(images[i].id);
@@ -266,6 +330,68 @@ const App: React.FC = () => {
   const handleCanvasMouseUp = () => {
     setIsDraggingCanvas(false);
     dragStartRef.current = null;
+  };
+
+  // --- Canvas edge resizing -------------------------------------------------
+  const startResize = (dir: 'e' | 's' | 'se') => (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const startW = canvas.width;
+    const startH = canvas.height;
+
+    resizeRef.current = {
+      dir,
+      startX: e.clientX,
+      startY: e.clientY,
+      startW,
+      startH,
+      viewScale: rect.width / startW || 1
+    };
+
+    // Switch to custom sizing, seeded with whatever is on screen right now so
+    // nothing jumps on the first pixel of the drag.
+    setSettings(s => ({ ...s, sizeMode: 'custom', canvasWidth: startW, canvasHeight: startH }));
+    setResizeDir(dir);
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  };
+
+  const handleResizeMove = (e: React.PointerEvent) => {
+    const r = resizeRef.current;
+    if (!r) return;
+    const dx = (e.clientX - r.startX) / r.viewScale;
+    const dy = (e.clientY - r.startY) / r.viewScale;
+
+    setSettings(s => ({
+      ...s,
+      canvasWidth: r.dir === 's' ? s.canvasWidth : clamp(Math.round(r.startW + dx), MIN_CANVAS, MAX_CANVAS),
+      canvasHeight: r.dir === 'e' ? s.canvasHeight : clamp(Math.round(r.startH + dy), MIN_CANVAS, MAX_CANVAS)
+    }));
+  };
+
+  const endResize = (e: React.PointerEvent) => {
+    if (!resizeRef.current) return;
+    try { (e.currentTarget as Element).releasePointerCapture(e.pointerId); } catch { /* already released */ }
+    resizeRef.current = null;
+    setResizeDir(null);
+  };
+
+  // Changing the cell ratio keeps whatever canvas size is in force: in custom mode
+  // the cells just change shape inside the canvas you dragged.
+  const applyPreset = (value: number) => {
+    setSettings(s => ({ ...s, itemAspectRatio: value }));
+  };
+
+  const setCanvasSize = (w: number, h: number) => {
+    setSettings(s => ({
+      ...s,
+      sizeMode: 'custom',
+      canvasWidth: clamp(Math.round(w) || MIN_CANVAS, MIN_CANVAS, MAX_CANVAS),
+      canvasHeight: clamp(Math.round(h) || MIN_CANVAS, MIN_CANVAS, MAX_CANVAS)
+    }));
   };
 
   const downloadCollage = async () => {
@@ -349,12 +475,12 @@ const App: React.FC = () => {
                 <h2 className="text-lg font-bold uppercase tracking-wider border-b-2 border-black pb-1">RATIO</h2>
                 <div className="grid grid-cols-1 gap-2">
                   {ASPECT_RATIO_PRESETS.map((p) => (
-                    <button 
+                    <button
                       key={p.label}
-                      onClick={() => setSettings(s => ({ ...s, itemAspectRatio: p.value }))}
+                      onClick={() => applyPreset(p.value)}
                       className={`flex items-center justify-between px-4 py-2 border-2 border-black transition-all text-sm font-bold ${
-                        settings.itemAspectRatio === p.value 
-                          ? 'bg-pink-400 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] translate-x-[-2px] translate-y-[-2px]' 
+                        settings.itemAspectRatio === p.value
+                          ? 'bg-pink-400 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] translate-x-[-2px] translate-y-[-2px]'
                           : 'bg-white text-black hover:bg-pink-100'
                       }`}
                     >
@@ -362,6 +488,50 @@ const App: React.FC = () => {
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Manual canvas size — paired with the drag handles on the preview */}
+              <div className="space-y-3">
+                <h2 className="text-lg font-bold uppercase tracking-wider border-b-2 border-black pb-1 flex items-center gap-2">
+                  <Maximize2 className="w-5 h-5" /> SIZE
+                </h2>
+                <p className="text-xs font-bold leading-relaxed">
+                  {settings.sizeMode === 'custom'
+                    ? '自訂尺寸中 — 拖畫布右邊／下邊／右下角，或直接打數字。格子形狀不會被拉變形，多出來的地方是背景色。'
+                    : '目前跟著上面的比例跑。拖畫布邊緣或改下面數字就會切成自訂。'}
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-sm font-bold">寬 W:</label>
+                    <input
+                      type="number"
+                      min={MIN_CANVAS}
+                      max={MAX_CANVAS}
+                      value={Math.round(layout.totalWidth)}
+                      onChange={e => setCanvasSize(parseInt(e.target.value), layout.totalHeight)}
+                      className="w-full border-2 border-black bg-white p-2 text-sm outline-none focus:ring-2 focus:ring-pink-300"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-bold">高 H:</label>
+                    <input
+                      type="number"
+                      min={MIN_CANVAS}
+                      max={MAX_CANVAS}
+                      value={Math.round(layout.totalHeight)}
+                      onChange={e => setCanvasSize(layout.totalWidth, parseInt(e.target.value))}
+                      className="w-full border-2 border-black bg-white p-2 text-sm outline-none focus:ring-2 focus:ring-pink-300"
+                    />
+                  </div>
+                </div>
+                {settings.sizeMode === 'custom' && (
+                  <button
+                    onClick={() => setSettings(s => ({ ...s, sizeMode: 'preset' }))}
+                    className="w-full py-2 bg-white border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-pink-50 text-xs uppercase font-bold transition flex items-center justify-center gap-2"
+                  >
+                    <RotateCcw className="w-4 h-4" /> 回比例預設
+                  </button>
+                )}
               </div>
 
               <div className="space-y-4">
@@ -440,13 +610,45 @@ const App: React.FC = () => {
                     <span>x{selectedImage.transform.scale.toFixed(2)}</span>
                   </div>
                   <input type="range" min="0.5" max="4" step="0.01" value={selectedImage.transform.scale} onChange={e => updateImageTransform(selectedImage.id, { scale: parseFloat(e.target.value) })} className="w-full accent-pink-500 cursor-pointer" />
-                  <button 
-                    onClick={() => updateImageTransform(selectedImage.id, { scale: 1, translateX: 0, translateY: 0, flipX: false, flipY: false })} 
-                    className="w-full py-2 bg-white border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-pink-50 text-xs uppercase font-bold transition flex items-center justify-center gap-2"
-                  >
-                    <RotateCcw className="w-4 h-4" /> RESET
-                  </button>
                 </div>
+
+                {/* Free rotation — the old FLIP buttons only mirror, this actually turns it */}
+                <div className="space-y-3">
+                  <div className="flex justify-between text-sm font-bold">
+                    <span>ROTATE:</span>
+                    <span>{Math.round(selectedImage.transform.rotate || 0)}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="360"
+                    step="1"
+                    value={selectedImage.transform.rotate || 0}
+                    onChange={e => updateImageTransform(selectedImage.id, { rotate: parseInt(e.target.value) })}
+                    className="w-full accent-pink-500 cursor-pointer"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => updateImageTransform(selectedImage.id, { rotate: Math.round((((selectedImage.transform.rotate || 0) + 90) % 360)) })}
+                      className="flex items-center justify-center gap-2 py-2 bg-white border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-pink-50 text-xs uppercase font-bold transition"
+                    >
+                      <RotateCw className="w-4 h-4" /> +90°
+                    </button>
+                    <button
+                      onClick={() => updateImageTransform(selectedImage.id, { rotate: 0 })}
+                      className="flex items-center justify-center gap-2 py-2 bg-white border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-pink-50 text-xs uppercase font-bold transition"
+                    >
+                      <RotateCcw className="w-4 h-4" /> 0°
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => updateImageTransform(selectedImage.id, { scale: 1, translateX: 0, translateY: 0, flipX: false, flipY: false, rotate: 0 })}
+                  className="w-full py-2 bg-white border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:bg-pink-50 text-xs uppercase font-bold transition flex items-center justify-center gap-2"
+                >
+                  <RotateCcw className="w-4 h-4" /> RESET ALL
+                </button>
               </section>
             )}
           </aside>
@@ -460,6 +662,7 @@ const App: React.FC = () => {
                 <div className="hidden md:flex items-center gap-2 text-sm font-bold">
                   <span className="bg-white border-2 border-black px-2 py-0.5">{images.length} IMGS</span>
                   <span className="bg-white border-2 border-black px-2 py-0.5">{settings.columns}x{settings.rows}</span>
+                  <span className="bg-white border-2 border-black px-2 py-0.5">{Math.round(layout.totalWidth)}×{Math.round(layout.totalHeight)}</span>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -496,8 +699,8 @@ const App: React.FC = () => {
               ) : (
                 <div className="relative group max-h-full">
                   <div className="border-[3px] border-black shadow-[12px_12px_0px_0px_rgba(0,0,0,1)] bg-white overflow-hidden">
-                    <canvas 
-                      ref={canvasRef} 
+                    <canvas
+                      ref={canvasRef}
                       onMouseDown={handleCanvasMouseDown}
                       onMouseMove={handleCanvasMouseMove}
                       onMouseUp={handleCanvasMouseUp}
@@ -505,10 +708,59 @@ const App: React.FC = () => {
                       onTouchStart={handleCanvasMouseDown}
                       onTouchMove={handleCanvasMouseMove}
                       onTouchEnd={handleCanvasMouseUp}
-                      style={{ cursor: isDraggingCanvas ? 'grabbing' : 'crosshair' }}
+                      style={{
+                        cursor: isDraggingCanvas ? 'grabbing' : 'crosshair',
+                        // While dragging an edge, pin the on-screen size to the frozen
+                        // scale so one mouse pixel moves the edge exactly one pixel.
+                        ...(resizeDir && resizeRef.current ? {
+                          width: `${Math.round(layout.totalWidth * resizeRef.current.viewScale)}px`,
+                          height: `${Math.round(layout.totalHeight * resizeRef.current.viewScale)}px`,
+                          maxWidth: 'none',
+                          maxHeight: 'none'
+                        } : {})
+                      }}
                       className="max-w-full max-h-[60vh] object-contain mx-auto select-none touch-none"
                     />
                   </div>
+
+                  {/* Edge handles — right / bottom / corner */}
+                  <div
+                    onPointerDown={startResize('e')}
+                    onPointerMove={handleResizeMove}
+                    onPointerUp={endResize}
+                    onPointerCancel={endResize}
+                    title="拖曳改寬度"
+                    className={`absolute top-1/2 -right-[10px] -translate-y-1/2 w-5 h-16 border-[3px] border-black cursor-ew-resize touch-none transition-colors ${
+                      resizeDir === 'e' ? 'bg-pink-400' : 'bg-white hover:bg-pink-200'
+                    }`}
+                  />
+                  <div
+                    onPointerDown={startResize('s')}
+                    onPointerMove={handleResizeMove}
+                    onPointerUp={endResize}
+                    onPointerCancel={endResize}
+                    title="拖曳改高度"
+                    className={`absolute left-1/2 -bottom-[10px] -translate-x-1/2 h-5 w-16 border-[3px] border-black cursor-ns-resize touch-none transition-colors ${
+                      resizeDir === 's' ? 'bg-pink-400' : 'bg-white hover:bg-pink-200'
+                    }`}
+                  />
+                  <div
+                    onPointerDown={startResize('se')}
+                    onPointerMove={handleResizeMove}
+                    onPointerUp={endResize}
+                    onPointerCancel={endResize}
+                    title="拖曳同時改長寬"
+                    className={`absolute -right-[10px] -bottom-[10px] w-5 h-5 border-[3px] border-black cursor-nwse-resize touch-none transition-colors ${
+                      resizeDir === 'se' ? 'bg-pink-400' : 'bg-white hover:bg-pink-200'
+                    }`}
+                  />
+
+                  {/* Live size readout while dragging */}
+                  {resizeDir && (
+                    <div className="absolute -bottom-12 left-1/2 -translate-x-1/2 px-3 py-1 bg-white border-2 border-black text-xs font-bold shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] whitespace-nowrap">
+                      {Math.round(layout.totalWidth)} × {Math.round(layout.totalHeight)} px
+                    </div>
+                  )}
                   <div className="absolute -top-12 right-0 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button onClick={() => { setImages([]); setSelectedId(null); }} className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-black text-red-500 text-sm font-bold shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all uppercase">
                       <Trash2 className="w-4 h-4" /> CLEAR

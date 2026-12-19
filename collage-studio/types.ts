@@ -5,6 +5,7 @@ export interface ImageTransform {
   translateY: number;
   flipX: boolean;
   flipY: boolean;
+  rotate: number; // Free rotation in degrees (0-360)
 }
 
 export interface ImageFile {
@@ -28,7 +29,15 @@ export interface CollageSettings {
   borderRadius: number;
   borderWidth: number;
   borderColor: string;
+  // 'preset' = cell ratio drives the canvas (original behaviour)
+  // 'custom' = canvas size drives the cells (drag handles / manual W x H)
+  sizeMode: 'preset' | 'custom';
+  canvasWidth: number;
+  canvasHeight: number;
 }
+
+export const MIN_CANVAS = 200;
+export const MAX_CANVAS = 4000;
 
 export interface GridDimensions {
   cols: number;
