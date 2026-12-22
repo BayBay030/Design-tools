@@ -54,3 +54,7 @@ dist-ssr
 
 # Source folder for lyric-animator (local only, not part of the site)
 MV lyris/
+
+# 歌詞動畫：2026-12-23 先下架，檔案只留本機
+lyric-animator/
+assets/cards-original/card-lyrics.png

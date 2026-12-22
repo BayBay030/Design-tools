@@ -25,7 +25,6 @@ Bay 的線上工具站（對外網站）。**這份是新增 / 修改工具的�
 | 卡片空白模板 | `assets/card-空白模板.png`、`assets/svg/card-空白模板*.svg` | 做新卡片的底 |
 | 卡片壓縮腳本 | `tools/optimize-card.py` | 換完卡片圖跑一次 |
 | 各工具 | `<工具資料夾>/index.html` | 一個資料夾一個工具 |
-| 浮動斗內（Ko-fi） | `index.html` 最底下 + `style.css` 最後一段 | **預設收起**，右下角一顆兩行的按鈕：第一行 **Ko-fi 官方 logo＋英文「Ko-fi」**、第二行「斗內支持」（logo 直接連 `storage.ko-fi.com/cdn/brandasset/v2/kofi_symbol.png`，這是 Ko-fi 提供給人嵌入用的官方圖，不要自己畫別人的商標；圖掛了會自動拿掉只剩文字）。按鈕黃底，會輕輕往上飄（3.4 秒一輪、最高 7px，**只往上不往下**，捲到頁尾才不會壓到；底下的影子留在原地跟著縮放變淡；滑過去或鍵盤聚焦時暫停；系統開「減少動態」就完全不飄）。飄動用 CSS 的 `translate` 屬性，**不要改成 `transform`**，會蓋掉 hover 往上抬的效果。點開是原尺寸 2/3 的視窗（Ko-fi 照原尺寸載入再整塊縮小，大小只改 `--kofi-scale`），金額是美金，**打開才載入 Ko-fi**；× 或 Esc 收起。手機點開是原尺寸全寬。預設狀態由 CSS 決定，**不要改回用 JS 在開頁時判斷**（背景分頁載入會量到寬度 0 而卡住）。捲到頁尾往上抬、載完／回上一頁（`pageshow`）重算位置都是直接算的，**不要包 `requestAnimationFrame`**（頁面沒在畫時會暫停）。2026-09-13 試過「預設展開＋半尺寸」，Bay 覺得沒比較好，改回收起 —— 別再提預設展開 |
 | 更新紀錄 | `CHANGELOG.md` | 每次改版本號就順手寫一筆 |
 | 建置產物 | `dist/` | 已 gitignore，不進版控 |
 
@@ -173,6 +172,8 @@ hoverImage: '/card-holo-hover.jpg',
 - **介面禁用 emoji**。按鈕、圖示一律 SVG。emoji 只准出現在文案內容裡
   （`gif-maker` 和 `present-helper` 的回首頁按鈕還是舊的 🏠，是歷史遺留，之後要一起換掉）
 - **不要自己 commit / push / 上線**。build 完就停，發佈是 Bay 親手做
+- **站上不放商業內容**（廣告、斗內、導購）。2026-12-23 Bay 決定，Ko-fi 已拿掉：Vercel 免費版只能個人／非商業用途
+- `lyric-animator/`（歌詞動畫）2026-12-23 先下架，只留本機、已 gitignore。要重新上架：卡片圖在該資料夾裡，另需 `@ffmpeg/core` 0.12.10
 - **不要動 `dist/`**，那是 build 產物
 - 不要去改子資料夾裡沒在用的 `package.json` / `vite.config.ts` / `metadata.json` / `README.md`（都是 AI Studio 鷹架殘留）
 - 新工具的說明文字用白話，站上的使用者是創作者不是工程師
@@ -203,6 +204,7 @@ hoverImage: '/card-holo-hover.jpg',
 | `90s-retro-pixel-studio` | 90s 復古像素轉換器 | React |
 | `paper-poster` | 紙海報摺痕模擬器 | 純 HTML |
 | `holo-effect` | 閃卡炫光材質產生器 | 純 HTML（外部 holo.css / holo.js） |
+| `color-palette` | 色票配色小工具 | 純 HTML |
 | — | 作品身分證 Art Work ID | 外連 |
 | — | 語音跑馬燈 InstaWords | 外連（instawords.vercel.app，原始碼在 `C:\Bay\Claude語音跑馬燈`） |
 

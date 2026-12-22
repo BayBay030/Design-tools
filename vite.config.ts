@@ -31,6 +31,7 @@ export default defineConfig({
                 pixelStudio: path.resolve(__dirname, '90s-retro-pixel-studio/index.html'),
                 paperPoster: path.resolve(__dirname, 'paper-poster/index.html'),
                 holoEffect: path.resolve(__dirname, 'holo-effect/index.html'),
+                colorPalette: path.resolve(__dirname, 'color-palette/index.html'),
             },
         },
     },
