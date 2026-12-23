@@ -16,9 +16,20 @@
 
 <body>
 
-    <!-- ── HERO ───────────────────────────────── -->
+    <!-- ── HERO ─────────────────────────────────
+         頂圖縮矮後左右會空出來：hero-wings 用跟圖同一個黃色，把圖下緣那條波浪線往兩側接出去，
+         視窗再寬也不會斷。座標單位 = hero.png 的像素（4268 x 2199），會跟著圖一起縮放。
+         每條補色都往圖底下多鋪 40 單位當重疊（邊緣留在圖的黃色裡面），免得兩個形狀的接縫透出底色細線。 -->
     <section class="hero">
-        <img src="./assets/hero.png" alt="小工具大幫手 Hero Banner" class="hero-img">
+        <div class="hero-stage">
+            <svg class="hero-wings" viewBox="0 0 4268 2199" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <!-- 左：圖左緣那段波浪線（x=0~400）對接縫點翻轉過來，往左翹起、在 x=-400 放平 -->
+                <path d="M40,-20 L40,1676 L0,1676 C-75,1529.7 -150,1384 -400,1384 L-60000,1384 L-60000,-20 Z"/>
+                <!-- 右：圖右緣幾乎是平的，順著微微下垂再放平 -->
+                <path d="M4228,-20 L4228,1752 L4268,1752 L4268,1758.4 C4428,1768 4598,1774 4768,1774 L64000,1774 L64000,-20 Z"/>
+            </svg>
+            <img src="./assets/hero.png" alt="小工具大幫手 Hero Banner" class="hero-img">
+        </div>
     </section>
 
     <!-- ── TOOLS GRID ─────────────────────────── -->
@@ -47,7 +58,7 @@
 
         </div>
         <div class="footer-author">
-            <div class="footer-meta">V4.1</div>
+            <div class="footer-meta">V4.2</div>
             <a href="https://www.instagram.com/blahbay____" target="_blank" rel="noopener noreferrer" class="footer-ig">
                 <svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                     stroke-linecap="round" stroke-linejoin="round">

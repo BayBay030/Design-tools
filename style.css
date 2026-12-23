@@ -29,19 +29,49 @@ body {
 }
 
 /* ──────────────────────────────────────
-   HERO SECTION — full-width image
+   HERO SECTION — 整幅圖，高度有上限
+   - 高度 = 視窗高度的 60%（最矮 340px）；視窗很窄時改成照寬度縮，圖才不會被切
+   - 圖變窄後左右用 .hero-wings 補黃色（說明寫在 index.html）
+   - 想再矮／再高：只改下面 --hero-h 裡的 60vh
 ────────────────────────────────────── */
 .hero {
     width: 100%;
-    overflow: hidden;
-    line-height: 0;
-    /* remove gap under img */
+    overflow: hidden;          /* 補出去的黃色切在視窗邊緣 */
+    line-height: 0;            /* remove gap under img */
+    display: flex;
+    justify-content: center;
+    container-type: inline-size;   /* 讓 cqw = 這個區塊的寬度（不含捲軸） */
+    --hero-h: min(51.5vw, max(340px, 60vh));   /* 舊瀏覽器備案 */
+}
+
+@supports (width: 1cqw) {
+    .hero {
+        /* 51.52 = 100 ÷ (4268 / 2199)：視窗窄的時候圖剛好填滿寬度 */
+        --hero-h: min(51.52cqw, max(340px, 60vh));
+    }
+}
+
+.hero-stage {
+    position: relative;
+    flex: none;
+    height: var(--hero-h);
+    width: calc(var(--hero-h) * 1.94088);   /* 4268 / 2199，維持圖的原比例 */
+}
+
+.hero-wings {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;         /* 補色往圖外長出去，由 .hero 負責切 */
+    fill: #ffe708;             /* = hero.png 的黃 RGB(255,231,8) */
 }
 
 .hero-img {
-    width: 100%;
-    height: auto;
+    position: relative;        /* 蓋在補色上面 */
     display: block;
+    width: 100%;
+    height: 100%;
 }
 
 /* ──────────────────────────────────────
@@ -49,7 +79,7 @@ body {
 ────────────────────────────────────── */
 .tools-section {
     background: var(--bg);
-    padding: 56px 40px 72px;
+    padding: 12px 40px 72px;   /* 頂端留白小一點，說明才會貼近上方 Hero */
 }
 
 .tools-grid {
@@ -67,18 +97,18 @@ body {
 }
 
 .tools-intro-title {
-    font-size: 1.35rem;
+    font-size: 1.12rem;
     font-weight: 800;
     letter-spacing: 0.01em;
     color: var(--text-primary);
-    margin-bottom: 10px;
+    margin-bottom: 6px;
 }
 
 .tools-intro-text {
-    font-size: 0.95rem;
-    line-height: 1.8;
+    font-size: 0.84rem;
+    line-height: 1.7;
     color: var(--text-secondary);
-    margin-bottom: 10px;
+    margin-bottom: 6px;
 }
 
 /* ── Tool Card ── */
@@ -304,11 +334,11 @@ body {
     }
 
     .tools-section {
-        padding: 40px 24px 56px;
+        padding: 12px 24px 56px;
     }
 
     .tools-intro-title {
-        font-size: 1.25rem;
+        font-size: 1.05rem;
     }
 }
 

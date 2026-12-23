@@ -36,6 +36,7 @@ kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:4px;backgro
 .credit{text-align:center;font-size:12px;color:#888;padding:0 16px 28px}
 .credit a{color:inherit}
 @media (max-width:1240px){.mode{display:none}}
+@media (max-width:1060px){#undoBtn .t,#addBtn .t,#exportBtn .t{display:none}}
 
 .view{display:none}
 .view.on{display:block}
@@ -44,11 +45,33 @@ kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:4px;backgro
 .slant{overflow:hidden;padding:14px 0}
 .cols{--cut:90px;display:flex;gap:10px;height:clamp(330px,52vh,620px);margin:0 calc(var(--cut) * -1)}
 .col{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:30px;border-radius:16px;transform:skewX(-12deg);transition:background-color .5s,color .5s}
+.col{cursor:pointer}
 .col>*{transform:skewX(12deg)}
 .col:first-child{padding-left:calc(var(--cut) + 50px)}
 .col:last-child{padding-right:calc(var(--cut) - 30px)}
 .col .tools{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-bottom:10px;opacity:0;transition:opacity .15s}
 .col:hover .tools,.col:focus-within .tools{opacity:1}
+
+/* 候補清單 */
+.kept{max-width:1500px;margin:0 auto;padding:4px 22px 24px}
+.kept[hidden]{display:none}
+.kept-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px}
+.kept-head b{white-space:nowrap}
+.kept-head small{font-size:12px;color:#777}
+.kept-head .btn{margin-left:auto;padding:5px 10px;font-size:13px;color:#666}
+.kept-head .btn svg{width:15px;height:15px}
+.kept-head .btn.sure{background:#c62828;color:#fff}
+.kept-list{display:flex;flex-wrap:wrap;gap:12px}
+.kept-item{position:relative}
+.kept-use{display:block;width:158px;height:50px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:transform .15s}
+.kept-use:hover{transform:translateY(-2px)}
+.kept-use span{display:flex;height:100%;margin:0 -8px;transform:skewX(-12deg)}
+.kept-use i{flex:1}
+.kept-item.on .kept-use{outline:2px solid #1c1c1c;outline-offset:2px}
+.kept-del{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;background:#1c1c1c;color:#fff;display:grid;place-items:center;opacity:0;transition:opacity .15s}
+.kept-del svg{width:12px;height:12px;stroke-width:3}
+.kept-item:hover .kept-del,.kept-del:focus-visible{opacity:1}
+@media (hover:none){.kept-del{opacity:1}}
 
 /* 花紋示範：顏色吃 --bg / --a0~--a6 */
 .arts{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:8px 22px 40px;max-width:1500px;margin:0 auto}
@@ -201,6 +224,9 @@ kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:4px;backgro
   .lockbtn{margin:0}
   .meta{display:none}
   .brand span{display:none}
+  .kept{padding:4px 14px 24px}
+  .kept-head{flex-wrap:wrap}
+  .kept-head small{order:1;width:100%}
 }
 </style>
 </head>
@@ -218,6 +244,7 @@ kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:4px;backgro
     <button class="btn" id="undoBtn" title="回到上一組（Ctrl+Z）"></button>
     <button class="btn" id="addBtn" title="多加一個顏色"></button>
     <button class="btn" id="exportBtn" title="複製成 CSS 變數"></button>
+    <button class="btn" id="keepBtn" title="先把這組留著，之後再決定（S 鍵）"></button>
     <button class="btn primary" id="rollBtn"></button>
   </div>
 </header>
@@ -225,6 +252,10 @@ kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:4px;backgro
 <main>
   <section class="view on" id="paletteView">
     <div class="slant"><div class="cols" id="cols"></div></div>
+    <section class="kept" id="kept" aria-label="候補清單" hidden>
+      <div class="kept-head"><b id="keptCount"></b><small>點一下就套用。只暫存在這個瀏覽器，清除瀏覽器資料就會消失。</small><button class="btn" id="keptClear"></button></div>
+      <div class="kept-list" id="keptList"></div>
+    </section>
     <div class="arts" id="arts"></div>
   </section>
 
@@ -267,6 +298,8 @@ const P={
   plus:'<path d="M12 5v14M5 12h14"/>',
   layers:'<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
   drop:'<path d="M12 3c3.2 4 6 7.2 6 11a6 6 0 0 1-12 0c0-3.8 2.8-7 6-11z"/>',
+  keep:'<path d="M6 3h12v18l-6-4.5L6 21z"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   code:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
   check:'<path d="m5 12 5 5 9-10"/>',
@@ -350,7 +383,7 @@ function load(){
   else if(saved&&Array.isArray(saved.cols)&&saved.cols.length>=2)cols=saved.cols.filter(c=>normHex(c.hex)).map(c=>({hex:normHex(c.hex),locked:!!c.locked}));
   else cols=DEFAULT_PALETTE.map(hex=>({hex,locked:false}));
 }
-function pushHist(){hist.push(JSON.stringify(cols));if(hist.length>60)hist.shift();$('#undoBtn').disabled=false}
+function pushHist(state=JSON.stringify(cols)){hist.push(state);if(hist.length>60)hist.shift();$('#undoBtn').disabled=false}
 function undo(){if(!hist.length)return;cols=JSON.parse(hist.pop());$('#undoBtn').disabled=!hist.length;$('#modeLabel').textContent='已回到上一組';renderCols();save()}
 
 /* ---------- 擲骰子 ---------- */
@@ -386,11 +419,12 @@ function roll(){
 
 /* ---------- 整頁配色畫面 ---------- */
 let shown=[];
+const metaOf=hex=>`RGB ${hexToRgb(hex).map(v=>Math.round(v*255)).join(', ')}<br>亮度 ${Math.round(hexToOklch(hex).L*100)}`;
 function renderCols(){
   const prev=shown;shown=cols.map(c=>c.hex);
   $('#cols').innerHTML=cols.map((c,i)=>{
-    const ink=inkFor(c.hex),o=hexToOklch(c.hex),rgb=hexToRgb(c.hex).map(v=>Math.round(v*255)).join(', ');
-    return`<div class="col" data-i="${i}" style="background:${c.hex};color:${ink}">
+    const ink=inkFor(c.hex);
+    return`<div class="col" data-i="${i}" title="點一下調顏色" style="background:${c.hex};color:${ink}">
       <div class="tools">
         ${cols.length>2?`<button class="ibtn" data-act="remove" title="移除這個顏色">${I('x')}</button>`:''}
         <button class="ibtn" data-act="shades" title="看這個顏色的色階和 UI 套用">${I('layers')}</button>
@@ -399,7 +433,7 @@ function renderCols(){
       </div>
       <button class="ibtn lockbtn ${c.locked?'on':''}" data-act="lock" title="${c.locked?'已鎖定，擲骰子不會換掉它':'鎖定這個顏色'}">${I(c.locked?'lock':'unlock')}</button>
       <input class="hex mono" data-act="hex" value="${c.hex.slice(1).toUpperCase()}" maxlength="7" spellcheck="false" title="直接打色碼改顏色">
-      <div class="meta mono">RGB ${rgb}<br>亮度 ${Math.round(o.L*100)}</div>
+      <div class="meta mono">${metaOf(c.hex)}</div>
       <input type="color" class="hiddenpick" value="${c.hex}">
     </div>`;
   }).join('');
@@ -412,28 +446,42 @@ function renderCols(){
   }
   paintArts();
   $('#addBtn').disabled=cols.length>=8;
+  markKept();
 }
 function setCol(i,hex){cols[i].hex=hex;renderCols();save()}
+/* 調色中只更新這一塊，不重畫整排：調色盤還開著，元素不能被換掉 */
+function tuneCol(i,hex){
+  const el=document.querySelectorAll('.col')[i];
+  cols[i].hex=shown[i]=hex;
+  el.style.background=hex;el.style.color=inkFor(hex);
+  el.querySelector('.hex').value=hex.slice(1).toUpperCase();
+  el.querySelector('.meta').innerHTML=metaOf(hex);
+  paintArts();markKept();
+}
 
+let beforePick='';
 $('#cols').addEventListener('click',e=>{
-  const btn=e.target.closest('[data-act]');if(!btn||btn.tagName==='INPUT')return;
-  const col=btn.closest('.col'),i=+col.dataset.i,act=btn.dataset.act;
+  const col=e.target.closest('.col');if(!col||e.target.classList.contains('hiddenpick'))return;
+  /* 點在按鈕和色碼以外的地方 = 直接調色；正在反白複製 RGB 文字時不打擾 */
+  const btn=e.target.closest('[data-act]');if(!btn&&String(getSelection()))return;
+  const i=+col.dataset.i,act=btn?btn.dataset.act:'pick';
   if(act==='lock'){cols[i].locked=!cols[i].locked;renderCols();save()}
   if(act==='copy')copy(cols[i].hex.toUpperCase(),cols[i].hex);
   if(act==='remove'){pushHist();cols.splice(i,1);renderCols();save()}
   if(act==='shades'){shadeBase=cols[i].hex;switchView('shades')}
-  if(act==='pick'){pushHist();col.querySelector('.hiddenpick').click()}
+  if(act==='pick'){beforePick=JSON.stringify(cols);col.querySelector('.hiddenpick').click()}
 });
 $('#cols').addEventListener('input',e=>{
-  if(!e.target.classList.contains('hiddenpick'))return;
-  const col=e.target.closest('.col'),hex=e.target.value;
-  cols[+col.dataset.i].hex=hex;col.style.background=hex;col.style.color=inkFor(hex);
-  col.querySelector('.hex').value=hex.slice(1).toUpperCase();
-  shown[+col.dataset.i]=hex;paintArts();
+  if(e.target.classList.contains('hiddenpick'))tuneCol(+e.target.closest('.col').dataset.i,e.target.value);
 });
 $('#cols').addEventListener('change',e=>{
   const t=e.target,i=+t.closest('.col').dataset.i;
-  if(t.classList.contains('hiddenpick')){renderCols();save();return}
+  if(t.classList.contains('hiddenpick')){
+    tuneCol(i,t.value);
+    /* 顏色真的有變才記一筆，不然「上一組」會按了沒反應 */
+    if(beforePick&&beforePick!==JSON.stringify(cols))pushHist(beforePick);
+    beforePick=JSON.stringify(cols);save();return;
+  }
   if(t.dataset.act==='hex'){
     const hex=normHex(t.value);
     if(!hex){toast('色碼格式不對，請打 6 碼，例如 89BFAF');t.value=cols[i].hex.slice(1).toUpperCase();return}
@@ -441,6 +489,64 @@ $('#cols').addEventListener('change',e=>{
   }
 });
 $('#cols').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.act==='hex')e.target.blur()});
+
+/* ---------- 候補清單：先留著，之後再決定 ----------
+   每組存成「色碼-色碼-色碼」一個字串，新的排前面。
+   跟目前配色分開存，兩個分頁同時開也不會互相蓋掉。 */
+const KEPT_KEY='claude-palette-kept';
+let kept=[];
+const paletteKey=()=>cols.map(c=>c.hex.slice(1)).join('-');
+function readKept(){
+  let list=[];try{list=JSON.parse(localStorage.getItem(KEPT_KEY))}catch(e){}
+  return (Array.isArray(list)?list:[]).filter(k=>typeof k==='string'&&/^[0-9a-f]{6}(-[0-9a-f]{6}){1,7}$/.test(k));
+}
+function setKept(list){kept=list;try{localStorage.setItem(KEPT_KEY,JSON.stringify(kept))}catch(e){}renderKept()}
+function renderKept(){
+  $('#kept').hidden=!kept.length;
+  $('#keptCount').textContent=`候補清單 ${kept.length} 組`;
+  $('#keptList').innerHTML=kept.map(k=>{
+    const hexes=k.split('-'),names=hexes.map(h=>'#'+h.toUpperCase()).join(' ');
+    return`<div class="kept-item" data-key="${k}">
+      <button class="kept-use" title="套用這組：${names}" aria-label="套用這組：${names}"><span>${hexes.map(h=>`<i style="background:#${h}"></i>`).join('')}</span></button>
+      <button class="kept-del" title="從候補拿掉" aria-label="從候補拿掉">${I('x')}</button>
+    </div>`;
+  }).join('');
+  askClear(false);markKept();
+}
+/* 標出畫面上正在看的是哪一組 */
+function markKept(){
+  const now=paletteKey(),has=kept.includes(now);
+  document.querySelectorAll('.kept-item').forEach(el=>el.classList.toggle('on',el.dataset.key===now));
+  $('#keepBtn').disabled=has;
+  $('#keepBtn .t').textContent=has?'已在候補':'加入候補';
+}
+function keepNow(){
+  if(kept.includes(paletteKey())){toast('這組已經在候補清單裡了');return}
+  setKept([paletteKey(),...kept]);toast('已加入候補清單');
+}
+$('#keepBtn').innerHTML=I('keep')+'<span class="t">加入候補</span>';
+$('#keepBtn').onclick=keepNow;
+$('#keptList').addEventListener('click',e=>{
+  const item=e.target.closest('.kept-item');if(!item)return;
+  const key=item.dataset.key;
+  if(e.target.closest('.kept-del')){setKept(kept.filter(k=>k!==key));return}
+  if(key===paletteKey())return;
+  pushHist();
+  cols=key.split('-').map(h=>({hex:'#'+h,locked:false}));
+  $('#modeLabel').textContent='正在看候補的這組';
+  renderCols();save();
+});
+/* 清空要按兩次，免得手滑；3 秒沒按就取消 */
+let clearT;
+function askClear(on){
+  clearTimeout(clearT);
+  const b=$('#keptClear');b.classList.toggle('sure',on);
+  b.innerHTML=I('trash')+(on?'確定清空？':'清空');
+  if(on)clearT=setTimeout(()=>askClear(false),3000);
+}
+$('#keptClear').onclick=()=>{if($('#keptClear').classList.contains('sure')){setKept([]);toast('候補清單已清空')}else askClear(true)};
+/* 另一個分頁改了清單，這邊跟著更新 */
+addEventListener('storage',e=>{if(e.key===KEPT_KEY||e.key===null){kept=readKept();renderKept()}});
 
 /* ---------- 三張花紋示範（形狀固定，顏色跟著配色走） ---------- */
 function artTiles(){
@@ -613,10 +719,11 @@ document.addEventListener('keydown',e=>{
   const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
   if(typing||view!=='palette')return;
   if(e.code==='Space'){e.preventDefault();roll()}
+  if(e.code==='KeyS'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)keepNow();
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}
 });
 
-load();renderCols();save();
+load();kept=readKept();renderKept();renderCols();save();
 </script>
 </body>
 </html>

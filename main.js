@@ -57,7 +57,7 @@ const widgets = [
         title: '作品身分證 Art Work ID',
         description: '上傳作品圖，一鍵產出網頁用圖檔與作品資料卡。',
         image: '/card-artwork-id.png',
-        hoverImage: '/card-artwork-id-hover.png',
+        hoverImage: '/card-artwork-id-hover.jpg',
         path: 'https://artwork-id.vercel.app/',
         external: true,
     },

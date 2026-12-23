@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useRef } from 'react';
-import { Upload, X, Play, Download, Settings2, Trash2, ArrowUp, ArrowDown, Image as ImageIcon, Loader2, Video } from 'lucide-react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { Upload, X, Play, Download, Settings2, Trash2, ArrowUp, ArrowDown, Image as ImageIcon, Loader2, Video, Eye, Square } from 'lucide-react';
 import GIF from 'gif.js';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '../../components/ui/button';
@@ -11,7 +11,20 @@ import { ScrollArea } from '../../components/ui/scroll-area';
 import { Separator } from '../../components/ui/separator';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
-import { cn } from '../../lib/utils';
+import { cn, loadImage } from '../../lib/utils';
+import { clearBetweenFrames } from '../gif';
+import { encodeTransparentWebm } from '../webm';
+import { LivePreview } from './LivePreview';
+
+const canRecordMp4 = typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/mp4;codecs=avc1');
+
+// 透明背景的棋盤格底
+const checkerboard: React.CSSProperties = {
+  background: 'repeating-conic-gradient(#e2e2e2 0% 25%, #fff 0% 50%) 0 0 / 16px 16px',
+};
+
+// 「選中」只用外框和淡底色，整張卡片裡實心黑的大按鈕就只有「開始製作」
+const selectedStyle = 'border-primary bg-primary/10 font-semibold ring-1 ring-primary';
 
 interface Frame {
   id: string;
@@ -29,6 +42,11 @@ export default function GifMaker() {
   const [generatedMp4, setGeneratedMp4] = useState<string | null>(null);
   const [outputFormat, setOutputFormat] = useState<'mp4' | 'webm'>('mp4');
   const [error, setError] = useState<string | null>(null);
+  const [format, setFormat] = useState<'gif' | 'video'>('gif');
+  const [gifLoops, setGifLoops] = useState(0); // 0 = 無限循環
+  const [videoLoops, setVideoLoops] = useState(5);
+  const [progress, setProgress] = useState(0);
+  const [previewing, setPreviewing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -113,11 +131,13 @@ export default function GifMaker() {
         width: targetW,
         height: targetH,
         workerScript: workerUrl,
+        // GIF 檔裡記的是「第一次播完後再重複幾次」：0 = 無限、-1 = 不重複
+        repeat: gifLoops === 0 ? 0 : gifLoops === 1 ? -1 : gifLoops - 1,
         transparent: useTransparency ? (0x00FF01 as any) : undefined,
         dither: false
       });
 
-      const transKeyHex = '#00FF01';
+      let anyTransparent = false;
 
       for (const frame of frames) {
         const img = new Image();
@@ -134,6 +154,7 @@ export default function GifMaker() {
         const y = (canvas.height - img.height * scale) / 2;
         ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
 
+        let hasTransparentPixels = false;
         if (useTransparency) {
           // Manual transparency thresholding
           // We scan the pixels and force anything "mostly transparent" to be the exact key color
@@ -147,6 +168,7 @@ export default function GifMaker() {
               data[i + 1] = 255; // G
               data[i + 2] = 1;   // B
               data[i + 3] = 255; // Must be opaque so the GIF encoder sees the color to map it
+              hasTransparentPixels = true;
             }
           }
           ctx.putImageData(imageData, 0, 0);
@@ -163,10 +185,15 @@ export default function GifMaker() {
           delay: interval * 1000,
           copy: true
         });
+        // gif.js 會把「最接近透明色的顏色」當成透明。整張都不透明的圖沒有透明色可找，
+        // 就會錯把圖上的顏色挖成洞（例如黑色），所以這種圖要關掉透明
+        if (!hasTransparentPixels) (gif as any).frames.at(-1).transparent = null;
+        anyTransparent ||= hasTransparentPixels;
       }
 
-      gif.on('finished', (blob: Blob) => {
-        const url = URL.createObjectURL(blob);
+      gif.on('progress', (ratio: number) => setProgress(ratio));
+      gif.on('finished', async (blob: Blob) => {
+        const url = URL.createObjectURL(anyTransparent ? await clearBetweenFrames(blob) : blob);
         setGeneratedGif(url);
         setIsGenerating(false);
         URL.revokeObjectURL(workerUrl); // Clean up
@@ -190,7 +217,6 @@ export default function GifMaker() {
     setError(null);
     setGeneratedGif(null);
     setGeneratedMp4(null);
-    setOutputFormat(useTransparency ? 'webm' : 'mp4');
 
     try {
       const canvas = canvasRef.current;
@@ -210,6 +236,24 @@ export default function GifMaker() {
       const targetW = firstImg.width;
       const targetH = firstImg.height;
       
+      if (useTransparency) {
+        const blob = await encodeTransparentWebm({
+          images: await Promise.all(frames.map((f) => loadImage(f.url))),
+          width: targetW,
+          height: targetH,
+          interval,
+          loops: videoLoops,
+          onProgress: setProgress,
+        });
+        if (blob) {
+          setOutputFormat('webm');
+          setGeneratedMp4(URL.createObjectURL(blob));
+          setIsGenerating(false);
+          return;
+        }
+        // 瀏覽器不支援逐格編碼 → 往下走原本的錄影方式
+      }
+
       canvas.width = targetW;
       canvas.height = targetH;
 
@@ -217,10 +261,10 @@ export default function GifMaker() {
       let mimeType = 'video/webm;codecs=vp9';
       
       if (!useTransparency) {
-        mimeType = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1') 
-          ? 'video/mp4;codecs=avc1' 
-          : 'video/webm';
+        mimeType = canRecordMp4 ? 'video/mp4;codecs=avc1' : 'video/webm';
       }
+      // 副檔名跟著實際錄出來的格式走，不然會存出「內容是 WebM、檔名是 .mp4」的檔案
+      setOutputFormat(mimeType.startsWith('video/mp4') ? 'mp4' : 'webm');
 
       const fps = 30;
       const stream = canvas.captureStream(0); 
@@ -246,17 +290,15 @@ export default function GifMaker() {
 
       mediaRecorder.start();
 
-      const framesToHold = Math.max(1, Math.floor(interval * fps));
+      const sequence = Array.from({ length: videoLoops }, () => frames).flat();
+      const startedAt = performance.now();
+      for (const [step, frame] of sequence.entries()) {
+        const img = await loadImage(frame.url);
+        setProgress(step / sequence.length);
 
-      for (const frame of frames) {
-        const img = new Image();
-        img.src = frame.url;
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = reject;
-        });
-
-        for (let i = 0; i < framesToHold; i++) {
+        // 對著「這張應該結束的時間」畫，而不是每格各等一次，速度才不會越拖越慢
+        const until = startedAt + (step + 1) * interval * 1000;
+        do {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           
           const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
@@ -280,11 +322,11 @@ export default function GifMaker() {
           
           // Force track request for manual capture control
           (stream.getVideoTracks()[0] as any).requestFrame();
-          await new Promise(resolve => setTimeout(resolve, 1000 / fps));
-        }
+          const remaining = until - performance.now();
+          await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(1000 / fps, remaining))));
+        } while (until - performance.now() > 1);
       }
 
-      await new Promise(resolve => setTimeout(resolve, 500));
       mediaRecorder.stop();
       await onStopPromise;
     } catch (err) {
@@ -292,6 +334,27 @@ export default function GifMaker() {
       console.error(err);
       setIsGenerating(false);
     }
+  };
+
+  const videoLabel = useTransparency || !canRecordMp4 ? 'WebM' : 'MP4';
+  const formatLabel = format === 'gif' ? 'GIF' : videoLabel;
+  const loops = format === 'gif' ? gifLoops : videoLoops;
+  const setLoops = format === 'gif' ? setGifLoops : setVideoLoops;
+  // GIF 每張短於 0.02 秒時，瀏覽器會自動放慢成 0.1 秒
+  const gifTooFast = format === 'gif' && interval > 0 && interval < 0.015;
+  const playInterval = gifTooFast ? 0.1 : Math.max(interval, 0.01);
+  const roundSeconds = frames.length * playInterval;
+  const showPreview = previewing && frames.length >= 2;
+
+  // 成品做好就換成成品；之後再按「預覽」可以切回來看
+  useEffect(() => {
+    if (generatedGif || generatedMp4) setPreviewing(false);
+  }, [generatedGif, generatedMp4]);
+
+  const start = () => {
+    setProgress(0);
+    if (format === 'gif') generateGif();
+    else generateVideo();
   };
 
   const downloadGif = () => {
@@ -344,7 +407,7 @@ export default function GifMaker() {
           <Card className="border-2 border-dashed border-muted bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer relative group"
             onClick={() => fileInputRef.current?.click()}
           >
-            <CardContent className="flex flex-col items-center justify-center py-10 space-y-4">
+            <CardContent className="flex flex-col items-center justify-center py-5 space-y-3">
               <div className="p-4 rounded-full bg-primary/10 text-primary group-hover:scale-110 transition-transform">
                 <Upload className="w-8 h-8" />
               </div>
@@ -363,7 +426,7 @@ export default function GifMaker() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="lg:overflow-visible">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Settings2 className="w-5 h-5" />
@@ -394,6 +457,11 @@ export default function GifMaker() {
                 <p className="text-xs text-muted-foreground">
                   數值越小，動畫速度越快。預設為 0.20s。
                 </p>
+                {gifTooFast && (
+                  <p className="text-xs text-destructive">
+                    GIF 設這麼快，瀏覽器會自動放慢成 0.1 秒。想要最快請用 0.02。
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between space-x-2">
@@ -453,39 +521,115 @@ export default function GifMaker() {
                   />
                 </motion.div>
               )}
-            </CardContent>
-            <CardFooter className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 gap-2 w-full">
-                <Button 
-                  variant="outline"
-                  onClick={generateGif}
-                  disabled={frames.length < 2 || isGenerating}
-                  className="w-full"
-                >
-                  {isGenerating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <ImageIcon className="mr-2 h-4 w-4" />
-                      GIF
-                    </>
-                  )}
-                </Button>
-                <Button 
-                  onClick={generateVideo}
-                  disabled={frames.length < 2 || isGenerating}
-                  className="w-full"
-                >
-                  {isGenerating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <Video className="mr-2 h-4 w-4" />
-                      {useTransparency ? 'WebM' : 'MP4'}
-                    </>
-                  )}
-                </Button>
+
+              <Separator />
+
+              <div className="space-y-3">
+                <Label>輸出格式</Label>
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label="輸出格式">
+                  {([
+                    { value: 'gif', label: 'GIF', Icon: ImageIcon },
+                    { value: 'video', label: videoLabel, Icon: Video },
+                  ] as const).map(({ value, label, Icon }) => (
+                    <Button
+                      key={value}
+                      variant="outline"
+                      aria-pressed={format === value}
+                      disabled={isGenerating}
+                      onClick={() => setFormat(value)}
+                      className={cn("w-full h-10", format === value && selectedStyle)}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+                {format === 'video' && useTransparency && (
+                  <p className="text-xs text-muted-foreground">
+                    透明背景在瀏覽器和支援透明的軟體裡看得到，其他播放器會顯示白底。
+                  </p>
+                )}
               </div>
+
+              <div className="space-y-3">
+                <Label htmlFor="loops">循環次數</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(format === 'gif' ? [0, 1, 5, 10] : [1, 5, 10, 20]).map((n) => (
+                    <Button
+                      key={n}
+                      size="sm"
+                      variant="outline"
+                      aria-pressed={loops === n}
+                      disabled={isGenerating}
+                      onClick={() => setLoops(n)}
+                      className={cn("min-w-9", loops === n && selectedStyle)}
+                    >
+                      {n === 0 ? '無限' : n}
+                    </Button>
+                  ))}
+                  <Input
+                    id="loops"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={loops || ''}
+                    placeholder="自訂"
+                    disabled={isGenerating}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      if (!isNaN(val)) setLoops(Math.min(100, Math.max(1, val)));
+                    }}
+                    className="h-7 w-16"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {format === 'video'
+                    ? '影片檔播完就會停，所以把整段動畫重複錄進檔案裡。'
+                    : loops === 0
+                      ? 'GIF 會一直循環播放，不會停。'
+                      : `播完 ${loops} 次後停在最後一張。`}
+                </p>
+              </div>
+            </CardContent>
+            {/* 電腦版固定貼在視窗底部：設定再長，開始鈕都看得到 */}
+            <CardFooter className="flex flex-col gap-3 lg:sticky lg:bottom-0 lg:z-10 lg:bg-muted">
+              <p className="w-full text-center text-xs text-muted-foreground">
+                {frames.length < 2
+                  ? '先上傳至少 2 張圖片，就可以開始'
+                  : `${frames.length} 張 × ${playInterval} 秒` +
+                    (loops === 0 ? ` ＝ 一輪 ${roundSeconds.toFixed(1)} 秒` : ` × ${loops} 次 ＝ ${(roundSeconds * loops).toFixed(1)} 秒`)}
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => setPreviewing(!showPreview)}
+                disabled={frames.length < 2 || isGenerating}
+                className="w-full h-10"
+              >
+                {showPreview ? <Square className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPreview ? '停止預覽' : '預覽'}
+              </Button>
+              <Button
+                onClick={start}
+                disabled={frames.length < 2 || isGenerating}
+                className="w-full h-14 text-base font-semibold"
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    製作中 {Math.round(progress * 100)}%
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-5 w-5" />
+                    開始製作 {formatLabel}
+                  </>
+                )}
+              </Button>
+              {isGenerating && (
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div className="h-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} />
+                </div>
+              )}
               {frames.length > 0 && (
                 <Button variant="ghost" className="w-full text-destructive hover:text-destructive hover:bg-destructive/10" onClick={clearAll}>
                   <Trash2 className="mr-2 h-4 w-4" />
@@ -509,7 +653,7 @@ export default function GifMaker() {
         {/* Middle Column: Frames */}
         <div className={cn(
           "space-y-6",
-          (generatedGif || generatedMp4) ? "lg:col-span-5" : "lg:col-span-9"
+          (showPreview || generatedGif || generatedMp4) ? "lg:col-span-5" : "lg:col-span-9"
         )}>
           <Card className="h-full flex flex-col">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
@@ -545,11 +689,8 @@ export default function GifMaker() {
                           <img 
                             src={frame.url} 
                             alt={`Frame ${index + 1}`} 
-                            className={cn(
-                              "w-full h-full object-contain",
-                              useTransparency ? "bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAGElEQVQYV2NkYGD4z8DAwMgABXgKIvHIAgD6WwoDBH769QAAAABJRU5ErkJggg==')]" : ""
-                            )}
-                            style={!useTransparency ? { backgroundColor: bgColor } : {}}
+                            className="w-full h-full object-contain"
+                            style={useTransparency ? checkerboard : { backgroundColor: bgColor }}
                             referrerPolicy="no-referrer"
                           />
                           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
@@ -613,14 +754,39 @@ export default function GifMaker() {
 
         {/* Right Column: Preview Section */}
         <AnimatePresence mode="wait">
-          {(generatedGif || generatedMp4) && (
+          {(showPreview || generatedGif || generatedMp4) && (
             <motion.div
-              key={generatedGif ? 'gif' : 'mp4'}
+              key={showPreview ? 'preview' : generatedGif ? 'gif' : 'mp4'}
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 20 }}
               className="lg:col-span-4 space-y-6"
             >
+              {showPreview ? (
+              <Card className="overflow-hidden sticky top-8">
+                <CardHeader>
+                  <CardTitle>預覽</CardTitle>
+                  <CardDescription>
+                    還沒產生檔案。改了設定，這裡會馬上跟著變。
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="overflow-hidden rounded-lg border" style={useTransparency ? checkerboard : { backgroundColor: bgColor }}>
+                    <LivePreview
+                      frames={frames}
+                      interval={playInterval}
+                      background={useTransparency ? null : bgColor}
+                      hardEdges={format === 'gif' && useTransparency}
+                    />
+                  </div>
+                  {loops > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      預覽會一直重播，做出來的檔案會播 {loops} 次。
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+              ) : (
               <Card className="overflow-hidden border-primary/20 bg-primary/5 sticky top-8">
                 <CardHeader>
                   <CardTitle>生成結果預覽</CardTitle>
@@ -628,11 +794,8 @@ export default function GifMaker() {
                 <CardContent className="flex flex-col items-center justify-center p-6 space-y-6">
                   <div className="relative group w-full">
                     {generatedGif && (
-                      <div className={cn(
-                        "relative rounded-lg overflow-hidden border-4 border-white shadow-2xl mx-auto",
-                        useTransparency && "bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAGElEQVQYV2NkYGD4z8DAwMgABXgKIvHIAgD6WwoDBH769QAAAABJRU5ErkJggg==')]"
-                      )}
-                      style={!useTransparency ? { backgroundColor: bgColor } : {}}
+                      <div className="relative rounded-lg overflow-hidden border-4 border-white shadow-2xl mx-auto"
+                      style={useTransparency ? checkerboard : { backgroundColor: bgColor }}
                       >
                         <img 
                           src={generatedGif} 
@@ -646,11 +809,8 @@ export default function GifMaker() {
                       </div>
                     )}
                     {generatedMp4 && (
-                      <div className={cn(
-                        "relative rounded-lg overflow-hidden border-4 border-white shadow-2xl mx-auto",
-                        useTransparency && "bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAGElEQVQYV2NkYGD4z8DAwMgABXgKIvHIAgD6WwoDBH769QAAAABJRU5ErkJggg==')]"
-                      )}
-                      style={!useTransparency ? { backgroundColor: bgColor } : {}}
+                      <div className="relative rounded-lg overflow-hidden border-4 border-white shadow-2xl mx-auto"
+                      style={useTransparency ? checkerboard : { backgroundColor: bgColor }}
                       >
                         <video 
                           src={generatedMp4} 
@@ -673,6 +833,7 @@ export default function GifMaker() {
                   </Button>
                 </CardContent>
               </Card>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
