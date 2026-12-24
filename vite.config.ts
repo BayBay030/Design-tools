@@ -32,6 +32,8 @@ export default defineConfig({
                 paperPoster: path.resolve(__dirname, 'paper-poster/index.html'),
                 holoEffect: path.resolve(__dirname, 'holo-effect/index.html'),
                 colorPalette: path.resolve(__dirname, 'color-palette/index.html'),
+                qrStudio: path.resolve(__dirname, 'qr-studio/index.html'),
+                witchSymbols: path.resolve(__dirname, 'witch-symbols/index.html'),
             },
         },
     },

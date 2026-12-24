@@ -205,6 +205,8 @@ hoverImage: '/card-holo-hover.jpg',
 | `paper-poster` | 紙海報摺痕模擬器 | 純 HTML |
 | `holo-effect` | 閃卡炫光材質產生器 | 純 HTML（外部 holo.css / holo.js） |
 | `color-palette` | 色票配色小工具 | 純 HTML |
+| `qr-studio` | 美型 QR 產生器 | 純 HTML（外部 style.css / src/*.js，解碼程式放在 vendor/） |
+| `witch-symbols` | 女巫言靈 符號複製 | 純 HTML（背景圖 cyberBG.jpg 放同資料夾） |
 | — | 作品身分證 Art Work ID | 外連 |
 | — | 語音跑馬燈 InstaWords | 外連（instawords.vercel.app，原始碼在 `C:\Bay\Claude語音跑馬燈`） |
 

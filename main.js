@@ -111,6 +111,22 @@ const widgets = [
         path: './color-palette/index.html',
     },
     {
+        id: 'qr-studio',
+        title: '美型 QR 產生器',
+        description: '貼上網址，馬上變成花園、星空或彩繪玻璃，也能放 logo、把照片融進去。每一張都真的拿掃描程式考過，存成 PNG 或 SVG。',
+        image: '/card-qr.png',
+        hoverImage: '/card-qr-hover.jpg',
+        path: './qr-studio/index.html',
+    },
+    {
+        id: 'witch-symbols',
+        title: '女巫言靈 符號複製',
+        description: '女巫專用符號一鍵複製魔法：小熊顏文字、平成 90s、盧恩符文、日系花邊，點一下就複製。還能打英文即時變成 24 種 IG 花體字，貼到貼文、自介都能用。',
+        image: '/card-symbols.png',
+        hoverImage: '/card-symbols-hover.jpg',
+        path: './witch-symbols/index.html',
+    },
+    {
         id: 'coming-soon',
         title: '即將推出...',
         description: '更多有趣的小工具正在開發中，敬請期待！',

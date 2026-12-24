@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>美型 QR 產生器</title>
+<meta name="description" content="把網址變成花園、星空、彩繪玻璃，或你自己的照片。每一張都真的拿掃描程式考過，讀得到才算數。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='12' fill='%23fff' stroke='%23c22d74' stroke-width='4'/%3E%3Ccircle cx='14' cy='14' r='6' fill='%235a3fc0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<!-- 掃描測試用的解碼程式：jsQR（Apache-2.0）、zxing-wasm（MIT）與 zxing-cpp（Apache-2.0），授權全文在專案的 qr-studio/vendor/LICENSES.txt -->
+<!-- 圖示：全部自繪 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="4"/><path d="M7 7h.01M13 7h.01M10 10h.01M7 13h.01M13 13h.01" stroke-width="2.4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 20 20"><path d="M7 4L3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 010 9H9"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 20 20"><path d="M13 4l3.5 3.5L13 11M16 7.5H8.5a4.5 4.5 0 000 9H11"/></symbol>
+  <symbol id="i-image" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="3"/><circle cx="7" cy="8" r="1.3"/><path d="M3 14.5l4.2-3.8 3 2.6 3-3.3 4 4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 3v10M6 9.5l4 4 4-4M4 17h12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M4.5 10.5l3.7 3.7 7.3-8"/></symbol>
+  <symbol id="f-own" viewBox="0 0 20 20"><path d="M4 3.5h8.5a4 4 0 014 4V16.5H7.5a4 4 0 01-4-4V3.5z" stroke-dasharray="2.2 2.6"/></symbol>
+  <symbol id="f-square" viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="1.5"/></symbol>
+  <symbol id="f-circle" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/></symbol>
+  <symbol id="f-diamond" viewBox="0 0 20 20"><path d="M10 2.3L17.7 10 10 17.7 2.3 10z"/></symbol>
+  <symbol id="f-heart" viewBox="0 0 20 20"><path d="M10 17L3.3 10.2a4.2 4.2 0 016-6L10 5l.7-.8a4.2 4.2 0 016 6z"/></symbol>
+</svg>
+
+<main class="app" id="app">
+
+  <aside class="sheet left">
+    <header class="head">
+      <a class="home" href="../index.html" title="回小工具大幫手首頁"><svg><use href="#i-back"/></svg>首頁</a>
+      <h1>美型 QR</h1>
+    </header>
+
+    <section>
+      <label class="tag" for="text">網址或文字</label>
+      <textarea id="text" rows="2" spellcheck="false" placeholder="https://"></textarea>
+      <p class="note" id="textNote"></p>
+    </section>
+
+    <section class="pic" id="pic">
+      <span class="tag">放你的圖</span>
+      <label class="drop" id="drop" tabindex="0" role="button">
+        <input type="file" id="file" accept="image/*" hidden>
+        <svg><use href="#i-image"/></svg>
+        <span>拖進來、貼上，或點這裡選<br>logo、插畫、照片都可以</span>
+      </label>
+      <div class="have" id="have" hidden>
+        <div class="have-top">
+          <span class="mini"><img id="mini" alt="你放進來的圖"></span>
+          <div class="seg" role="radiogroup" aria-label="圖片用法">
+            <button type="button" role="radio" data-use="logo">放中間</button>
+            <button type="button" role="radio" data-use="photo">融進去</button>
+          </div>
+          <button type="button" class="icon" id="drop-out" title="拿掉這張圖" aria-label="拿掉這張圖"><svg><use href="#i-close"/></svg></button>
+        </div>
+        <div class="row" id="logoTools">
+          <label class="field"><span>大小</span><input type="range" id="size" min="16" max="50" step="1"></label>
+          <label class="tick" id="plateWrap"><input type="checkbox" id="cut"><i></i>去掉底色</label>
+        </div>
+        <div class="row" id="photoTools" hidden>
+          <label class="field"><span>放大</span><input type="range" id="zoom" min="100" max="400" step="2"></label>
+          <p class="note">在大圖上拖曳可以移動照片</p>
+        </div>
+      </div>
+      <p class="note" id="picNote">圖片只在你的瀏覽器裡處理，不會上傳</p>
+    </section>
+
+    <section class="grow">
+      <span class="tag" id="wallTag">造型</span>
+      <div class="wall" id="wall" role="radiogroup" aria-labelledby="wallTag"></div>
+    </section>
+  </aside>
+
+  <section class="mid" id="mid" aria-label="預覽">
+    <div class="tools">
+      <button type="button" class="pill" id="dice" title="同一個造型換一種排法（空白鍵）"><svg><use href="#i-dice"/></svg>換一張</button>
+      <button type="button" class="icon" id="undo" title="上一步（Ctrl+Z）" aria-label="上一步"><svg><use href="#i-undo"/></svg></button>
+      <button type="button" class="icon" id="redo" title="下一步（Ctrl+Y）" aria-label="下一步"><svg><use href="#i-redo"/></svg></button>
+    </div>
+
+    <div class="stage" id="stage" role="img" aria-label="QR code 預覽"></div>
+
+    <div class="dock">
+      <div class="nerve">
+        <div class="nerve-top">
+          <label for="push" class="big">膽量</label>
+          <output id="verdict" class="verdict" for="push" aria-live="polite"></output>
+          <span class="spring"></span>
+          <button type="button" class="pill thin" id="toSafe">推到安全線</button>
+          <button type="button" class="pill thin solid" id="toEdge">推到極限</button>
+        </div>
+        <input type="range" id="push" min="0" max="100" step="1" aria-describedby="pushHint">
+        <div class="ends" id="pushHint"><span>保守</span><span>極限</span></div>
+      </div>
+      <ol class="film" id="film" aria-label="考官看到的畫面"></ol>
+      <p class="note film-note">上面是模擬手機鏡頭的 8 種狀況，每一格都真的用兩套掃描程式讀過。印出來之前，還是請拿自己的手機掃一次。</p>
+    </div>
+  </section>
+
+  <aside class="sheet right">
+    <section>
+      <span class="tag" id="palTag">配色<em id="palName"></em></span>
+      <div class="pals" id="pals" role="radiogroup" aria-labelledby="palTag"></div>
+      <div class="custom" id="custom" hidden>
+        <div class="wells" id="wells"></div>
+        <p class="note">深色挑太淺、底色挑太深，會自動調到掃得到</p>
+      </div>
+      <p class="note" id="palNote" hidden>圖案跟著照片的顏色，這裡只換底色</p>
+    </section>
+
+    <section>
+      <span class="tag" id="frameTag">外框</span>
+      <div class="frames" id="frames" role="radiogroup" aria-labelledby="frameTag"></div>
+    </section>
+
+    <section class="save">
+      <span class="tag" id="sizeTag">PNG 大小</span>
+      <div class="sizes" id="sizes" role="radiogroup" aria-labelledby="sizeTag"></div>
+      <label class="field custom-size" id="customSize" hidden><span>邊長</span><input type="number" id="px" min="128" max="8192" step="1" inputmode="numeric"><span>px</span></label>
+      <label class="tick"><input type="checkbox" id="clear"><i></i>透明底</label>
+      <p class="note" id="clearNote" hidden>透明底要放在淺色背景上才掃得到</p>
+      <button type="button" class="pill wide solid" id="savePng"><svg><use href="#i-down"/></svg><span>存 PNG</span></button>
+      <button type="button" class="pill wide" id="saveSvg"><svg><use href="#i-down"/></svg><span>存 SVG</span></button>
+      <p class="note">SVG 是向量檔，放多大都不會糊</p>
+    </section>
+
+    <p class="credit"><a href="https://www.instagram.com/blahbay____" target="_blank" rel="noopener noreferrer">𝘽🜁𝙔𝘽🜁𝙔 ⊹ @blahbay____</a></p>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="veil" id="veil" aria-hidden="true"><span>放開就用這張圖</span></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

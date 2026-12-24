@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>女巫言靈 — 女巫專用符號一鍵複製魔法</title>
+<meta name="description" content="女巫專用符號一鍵複製魔法：點一下符號就複製，還能把英文即時變成 IG 花體字，貼到貼文、自介、設計稿都能用。">
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:#9370db;
+  font-family:Arial,"MS Gothic","Microsoft JhengHei",sans-serif;
+  background:#241447 url(./cyberBG.jpg) center top/cover no-repeat fixed;
+}
+
+/* 回首頁：跟視窗標題欄同一套紫底＋青綠框 */
+.home{
+  position:fixed;top:16px;left:16px;z-index:20;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  padding:8px 14px 8px 10px;border:2px solid #40e0d0;border-radius:8px;
+  background:#9370db;color:#fff;font-size:.9rem;font-weight:bold;text-decoration:none;
+  transition:background .2s,color .2s;
+}
+.home:hover{background:#ffbde6;color:#9370db}
+.home:active{transform:translateY(2px)}
+
+.page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:72px 7.5vw 40px}
+.window{
+  width:100%;max-width:1800px;overflow:hidden;text-align:center;
+  background:rgba(255,218,251,.54);border:10px solid #ff83f3;border-radius:10px;
+}
+.title-bar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px;background:#9370db;border:2px solid #40e0d0;color:#fff;
+}
+.title-bar-text{font-size:1.2rem;font-weight:bold}
+.dots{display:flex;gap:5px}
+.dots span{
+  width:20px;height:20px;display:grid;place-items:center;
+  background:#edc7ef;border:2px solid #40e0d0;border-radius:50%;
+}
+
+.content{padding:20px}
+.main-title{margin:10px 0;font-size:1.1rem;font-weight:700}
+.subtitle{margin:0 0 20px;color:#40e0d0;font-size:.9rem}
+#symbols{display:flex;flex-direction:column;gap:20px}
+.category{padding:15px;background:rgba(255,247,254,.65);border:3px solid #fff;border-radius:8px}
+.category-title{
+  display:flex;align-items:center;gap:8px;margin:0 0 10px;padding-left:8px;
+  border-left:4px solid #40e0d0;font-size:1.1rem;font-weight:600;
+}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px}
+.symbol{
+  min-height:47px;padding:8px 4px;font-family:inherit;font-size:1.3rem;line-height:1.3;cursor:pointer;
+  background:#ffe5fe;border:2px solid #40e0d0;border-radius:8px;color:#9370db;
+  transition:all .2s ease;
+}
+.symbol.long{padding:6px 8px;font-size:1.15rem;white-space:pre}
+.symbol:hover{background:#ffbde6;border-color:#9370db;color:#40e0d0;transform:scale(1.05)}
+.symbol:active{background:#ffcccb;transform:translateY(2px)}
+.home:focus-visible,.symbol:focus-visible,.credit a:focus-visible{outline:3px solid #ff83f3;outline-offset:2px}
+
+.fancy{margin-bottom:20px}
+.type{
+  display:block;width:100%;padding:10px 14px;font-family:inherit;font-size:1.1rem;color:#6a45b8;
+  background:#fff;border:2px solid #40e0d0;border-radius:8px;
+}
+.type::placeholder{color:#b9a3e3}
+.type:focus{outline:3px solid #ff83f3;outline-offset:1px}
+.hint{margin:6px 2px 10px;text-align:left;font-size:.8rem}
+.fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.symbol.font{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px 6px;font-size:1.05rem;min-width:0}
+.font small{font-size:.7rem;line-height:1.3;opacity:.85}
+.font span{overflow-wrap:anywhere;word-break:keep-all;white-space:pre-wrap;line-height:1.5}
+.symbol.font:hover{transform:scale(1.02)}
+
+.credit{margin:20px 0 0;font-size:.85rem}
+.credit a{color:#9370db;text-decoration:none}
+.credit a:hover{text-decoration:underline}
+
+/* 滑過去顯示意思的小標籤 */
+.tip{
+  position:fixed;z-index:25;max-width:calc(100vw - 16px);padding:5px 12px;pointer-events:none;
+  background:#9370db;border:2px solid #40e0d0;border-radius:8px;color:#fff;
+  font-family:"Microsoft JhengHei","PingFang TC",sans-serif;font-size:.85rem;line-height:1.5;
+  visibility:hidden;opacity:0;transition:opacity .15s;
+}
+.tip.show{visibility:visible;opacity:1}
+
+.toast{
+  position:fixed;top:20px;right:20px;z-index:30;
+  display:flex;align-items:center;gap:10px;padding:10px 20px;
+  background:#ffcccb;border:2px solid #40e0d0;border-radius:8px;font-weight:500;
+  max-width:min(480px,calc(100vw - 40px));
+  visibility:hidden;transform:translateX(400px);transition:transform .3s ease,visibility .3s;
+}
+.toast svg{flex:none}
+#toast-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast.show{visibility:visible;transform:none}
+
+@media (max-width:768px){
+  .page{padding:68px 10px 30px}
+  .content{padding:14px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
+  .fonts{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+  .symbol.font{font-size:1rem;padding:8px 6px}
+  .home{position:absolute}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<a class="home" href="../index.html">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5"/></svg>
+  回首頁
+</a>
+
+<main class="page">
+  <div class="window">
+    <div class="title-bar">
+      <span class="title-bar-text">⊹ 女巫言靈 ⊹</span>
+      <!-- 純裝飾，不能按 -->
+      <div class="dots" aria-hidden="true">
+        <span><svg width="8" height="8" viewBox="0 0 8 8" stroke="#9370db" stroke-width="1.6" fill="none"><path d="M1 6h6"/></svg></span>
+        <span><svg width="8" height="8" viewBox="0 0 8 8" stroke="#9370db" stroke-width="1.4" fill="none"><path d="M1.2 1.2h5.6v5.6H1.2z"/></svg></span>
+        <span><svg width="8" height="8" viewBox="0 0 8 8" stroke="#9370db" stroke-width="1.6" fill="none"><path d="m1.2 1.2 5.6 5.6m0-5.6L1.2 6.8"/></svg></span>
+      </div>
+    </div>
+    <div class="content">
+      <h1 class="main-title">女巫專用符號一鍵複製魔法</h1>
+      <p class="subtitle">click to c+V</p>
+      <section class="category fancy">
+        <h2 class="category-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 11 4h1l7 16M7 14h9"/></svg>IG 字體
+        </h2>
+        <input class="type" id="type" type="text" placeholder="在這裡打英文或數字，下面馬上變" aria-label="要變成 IG 字體的文字" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <p class="hint">點一下喜歡的就複製。只有英文和數字會變，中文會維持原樣。</p>
+        <div class="fonts" id="fonts"></div>
+      </section>
+      <div id="symbols"></div>
+      <p class="credit"><a href="https://www.instagram.com/blahbay____" target="_blank" rel="noopener noreferrer">𝘽🜁𝙔𝘽🜁𝙔 ⊹ @blahbay____</a></p>
+    </div>
+  </div>
+</main>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<div class="toast" id="toast" role="status">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5 14.6 9.4 22.5 12l-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/></svg>
+  <span id="toast-text"></span>
+</div>
+
+<script>
+/* ── 要加減符號、改分類，只改這一段 ──────────────────────
+   name = 分類名稱，icon = 標題前的小圖示（見下面 ICONS），symbols = 符號清單
+   長的（顏文字、花邊）直接加進去就好，格子會自己變寬 */
+var CATEGORIES = [
+  { name: '臉臉', icon: 'face',    symbols: ['㋡', '⍨', 'ї', 'ᐛ', 'ᐖ', 'ᓎ',
+    '૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა', '૮꒰ ˶• ༝ •˶꒱ა', '૮₍´˶• . • ⑅ ₎ა', 'ଘ(੭ˊᵕˋ)੭', '( ˘͈ ᵕ ˘͈♡)', '(୨୧ ❛ᴗ❛)✧',
+    '⁽⁽ଘ( ˊᵕˋ )ଓ⁾⁾', 'ꉂ(˵˃ ᗜ ˂˵)', 'ξ(✿ ❛‿❛)ξ', '⸜(｡˃ ᵕ ˂ )⸝♡', '(⑅˘͈ ᵕ ˘͈ )', '₍₍ ◝( ˙ ꒳ ˙ )◟ ⁾⁾', '( ⸝⸝⸝> ̫ <⸝⸝⸝)', '(っ˘ڡ˘ς)', '( ˶°ㅁ°) !!', '(๑´ლ`๑)'] },
+  { name: '小獸', icon: 'bear',    symbols: ['ʕ´•ᴥ•`ʔ', 'ʕ ꈍᴥꈍʔ', 'ʕ⸝⸝⸝˙Ⱉ˙ʔ', 'ʕ ˵• ₒ •˵ ʔ', 'ʚʕ •ᴥ• ʔɞ', 'ʕっ•ᴥ•ʔっ♡', 'ʕ•̫͡•ʕ•̫͡•ʔ•̫͡•ʔ', 'ʕ •ɷ•ʔฅ', 'ヽ(￣(ｴ)￣)ﾉ', '⊂(・(ェ)・)⊃', 'ᶘ ᵒᴥᵒᶅ', '₍ᐢ•ﻌ•ᐢ₎', '₍ᐢ⸝⸝› ̫ ‹⸝⸝ᐢ₎', '⪩. .⪨', '≽^•⩊•^≼', '/ᐠ - ˕ -マ', 'ᓚᘏᗢ', '∪･ω･∪', 'くコ:彡', 'C:。ミ', '>゜)))彡', '(V)o￥o(V)'] },
+  { name: '平成 90s', icon: 'tape', symbols: ['(^_-)-☆', 'ヽ(´ー｀)ノ', 'ヽ(^o^)丿', '(;_;)/~~~', 'o(≧▽≦)o', '(*ﾉωﾉ)', 'φ(．．)', 'ﾗﾌﾞﾗﾌﾞ♡', 'ﾄｷﾒｷ☆', 'ｷﾗｷﾗ✧', 'ﾋﾐﾂ♡', 'ﾁｬｵ☆', '☆彡', 'ミ☆', '★彡', '★☆★', '◆◇◆', '♪♬', '━━━☆', '｡.:*･ﾟ☆', '･*:.｡..｡.:*･ﾟ', '☎︎', '〠', '℡', '〒', '〆', 'ゞ', '◎', '※', '☆', '★', '♪', '♬'] },
+  { name: '指向', icon: 'arrow',   symbols: ['⬃', '⬂', '⬁', '⬀', '⥽', '⥼', '⤹', '⤾', '⤿', '⤸', '⤺', '⤻', '▻', '▸', '☜', '☞', '⤚', '⤙'] },
+  { name: '裝飾', icon: 'sparkle', symbols: ['⊱', '෴', '✧', '✦', '♡', '♥', '⊹', '☾', '☽', '⑇', '❞', '❝', '⋰', '✞', '⌁',
+    'ʚɞ', '୨୧', '✿', '❀', '❁', 'ꕤ', 'ෆ', '❥', '☁︎', '♱', '𖤐', '⟡',
+    '꒰ঌ ໒꒱', '꒰ა ♡ ໒꒱', '⸜♡⸝୨୧', '⸜ ⸝', '⸝⸝ ⸝⸝', '꙳⸌ ⸍꙳', '༄ ༄', '*ੈ✩‧₊˚', '｡ﾟ･ ･ﾟ｡', '･ﾟﾟ･｡･ﾟﾟ･｡', '✧･ﾟ: *✧･ﾟ:*',
+    'ʚ♡ɞ', '⋆｡˚ ❀ ˚｡⋆', '₊˚⊹♡', '⋆⁺₊⋆ ☾ ⋆⁺₊⋆', '˚₊‧꒰ა ☆ ໒꒱ ‧₊˚', '✩₊˚.⋆☾⋆⁺₊✧', '── ･ﾟ☆: *.☽ .* :☆ﾟ ──',
+    '꙳⸌♡⸍꙳  ꙳⸌♡⸍꙳', '୨୧ ♡ ୨୧', '꒰ঌ ♡ ໒꒱', '⋆｡˚୨୧˚｡⋆', '♡₊˚ ꒰ ꒱ ˚₊♡', '༺♡༻', '｡ﾟﾟ･｡･ﾟﾟ｡', '⸜♡⸝', '₊˚⊹♡⊹˚₊'] },
+  { name: '盧恩', icon: 'rune',    symbols: ['ᚠ', 'ᚢ', 'ᚦ', 'ᚨ', 'ᚱ', 'ᚲ', 'ᚷ', 'ᚹ', 'ᚺ', 'ᚾ', 'ᛁ', 'ᛃ', 'ᛇ', 'ᛈ', 'ᛉ', 'ᛊ', 'ᛏ', 'ᛒ', 'ᛖ', 'ᛗ', 'ᛚ', 'ᛜ', 'ᛞ', 'ᛟ'] },
+  { name: '系統', icon: 'gear',    symbols: ['✖', '©', '®', '✐', '⁺', '⌇', '✔️', '✗', '✔'] }
+];
+
+/* 滑過去會跳出來的說明。想幫別的符號加，照這個格式補一行就好 */
+var NOTES = {
+  'ﾗﾌﾞﾗﾌﾞ♡': 'ra-bu ra-bu｜甜蜜恩愛、熱戀中',
+  'ﾄｷﾒｷ☆': 'to-ki-me-ki｜心動、小鹿亂撞',
+  'ｷﾗｷﾗ✧': 'ki-ra ki-ra｜閃閃發亮',
+  'ﾋﾐﾂ♡': 'hi-mi-tsu｜秘密',
+  'ﾁｬｵ☆': 'cha-o｜嗨、掰掰（義大利文 ciao）',
+  '(^_-)-☆': '眨眼放電',
+  'ヽ(´ー｀)ノ': '攤手，悠哉、隨它去',
+  'ヽ(^o^)丿': '舉雙手歡呼',
+  '(;_;)/~~~': '哭著揮手說再見',
+  'o(≧▽≦)o': '握拳，超興奮',
+  '(*ﾉωﾉ)': '害羞遮臉',
+  'φ(．．)': '低頭寫筆記',
+  '☆彡': '流星',
+  'ミ☆': '流星，往右飛',
+  '★彡': '流星，實心版',
+  '〠': '日本郵局的笑臉記號',
+  '℡': '電話，TEL',
+  '〒': '日本郵局、郵遞區號的記號',
+  '〆': 'shi-me｜封口、截止，常寫在信封封口',
+  'ゞ': '日文的疊字記號，表情裡常當敬禮的手',
+  '◎': '非常好，比 ○ 再高一級',
+  '※': '注意、補充說明',
+  'ᚠ': 'Fehu｜財富、豐盛',
+  'ᚢ': 'Uruz｜野牛，力量、健康',
+  'ᚦ': 'Thurisaz｜巨人與尖刺，防禦、考驗',
+  'ᚨ': 'Ansuz｜神諭，訊息、溝通',
+  'ᚱ': 'Raidho｜旅程、前進',
+  'ᚲ': 'Kenaz｜火炬，靈感、創作',
+  'ᚷ': 'Gebo｜禮物，交換、緣分',
+  'ᚹ': 'Wunjo｜喜悅、圓滿',
+  'ᚺ': 'Hagalaz｜冰雹，突來的變化',
+  'ᚾ': 'Nauthiz｜匱乏，忍耐、必經的課題',
+  'ᛁ': 'Isa｜冰，靜止、暫停',
+  'ᛃ': 'Jera｜收成，時機成熟',
+  'ᛇ': 'Eihwaz｜紫杉，韌性、轉化',
+  'ᛈ': 'Perthro｜命運、還沒揭開的秘密',
+  'ᛉ': 'Algiz｜守護、保護',
+  'ᛊ': 'Sowilo｜太陽，成功、活力',
+  'ᛏ': 'Tiwaz｜戰神提爾，正義、勝利',
+  'ᛒ': 'Berkano｜樺樹，新生、成長',
+  'ᛖ': 'Ehwaz｜馬，夥伴、信任',
+  'ᛗ': 'Mannaz｜人，自我、人際',
+  'ᛚ': 'Laguz｜水，直覺、情感',
+  'ᛜ': 'Ingwaz｜豐收之神，孕育、完成',
+  'ᛞ': 'Dagaz｜黎明，突破、轉機',
+  'ᛟ': 'Othala｜家園、傳承'
+};
+
+var ICONS = {
+  face:    '<circle cx="12" cy="12" r="9"/><path d="M9 9.5v1M15 9.5v1M8.5 14.5c1.8 2.2 5.2 2.2 7 0"/>',
+  arrow:   '<path d="M5 19 19 5M9 5h10v10"/>',
+  sparkle: '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>',
+  bear:    '<circle cx="5.8" cy="6.8" r="2.6"/><circle cx="18.2" cy="6.8" r="2.6"/><circle cx="12" cy="13" r="8"/><path d="M9 11.5v.5M15 11.5v.5M10.5 15.5c.9.8 2.1.8 3 0"/>',
+  tape:    '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><circle cx="15.5" cy="11" r="2"/><path d="M10.5 11h3M7 19l1.5-3h7l1.5 3"/>',
+  rune:    '<path d="M12 3v18M12 13 5.5 5M12 13l6.5-8"/>',
+  gear:    '<circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/>'
+};
+
+var toast = document.getElementById('toast');
+var toastText = document.getElementById('toast-text');
+var toastTimer;
+
+function showToast(message) {
+  toastText.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2000);
+}
+
+/* 瀏覽器不給用新式複製時的備用方法 */
+function copyFallback(text) {
+  var area = document.createElement('textarea');
+  area.value = text;
+  area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(area);
+  area.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  area.remove();
+  return ok;
+}
+
+function copySymbol(symbol) {
+  function done() { showToast('已複製: ' + symbol); }
+  function backup() {
+    if (copyFallback(symbol)) done();
+    else showToast('沒複製到，請再點一次');
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(symbol).then(done, backup);
+  } else {
+    backup();
+  }
+}
+
+/* ── IG 字體 ─────────────────────────────────────────
+   這些不是真的字型，是 Unicode 裡長得像花體的另一套字母，所以貼到哪都帶著走。
+   upper / lower / digit = A、a、0 的起始編號；special = 編號不照順序的例外字。
+   想拿掉某個風格，刪掉那一行就好 */
+function pick(chars, start, first) {
+  var map = {};
+  chars.split('').forEach(function (c) { map[c] = String.fromCodePoint(start + c.charCodeAt(0) - first.charCodeAt(0)); });
+  return map;
+}
+/* 一個字母對一個字，大小寫同一套 */
+function pair(letters) {
+  var map = {};
+  Array.from(letters).forEach(function (c, i) { map[String.fromCharCode(97 + i)] = map[String.fromCharCode(65 + i)] = c; });
+  return map;
+}
+/* from 的第幾個字，就換成 to 的第幾個字 */
+function swap(from, to) {
+  var map = {}, target = Array.from(to);
+  Array.from(from).forEach(function (c, i) { map[c] = target[i]; });
+  return map;
+}
+/* mark = 每個字後面疊一個記號；flip = 整句倒過來；wrap = 前後包裝 */
+var FONTS = [
+  { name: '蓓蓓體',       upper: 0x1D63C, lower: 0x1D63C, digit: 0x1D7EC, special: swap('AaVv', '🜁🜁🜄🜄') },
+  { name: '盧恩密文',     special: pair('ᚨᛒᚲᛞᛖᚠᚷᚺᛁᛃᚴᛚᛗᚾᛟᛈᛩᚱᛊᛏᚢᚡᚹᛪᚤᛉ') },
+  { name: '霓虹街',       special: pair('卂乃匚ᗪ乇千Ꮆ卄丨ﾌҜㄥ爪几ㄖ卩Ɋ尺丂ㄒㄩᐯ山乂ㄚ乙') },
+  { name: '蒸氣波',       upper: 0xFF21,  lower: 0xFF41,  digit: 0xFF10, special: { ' ': '\u3000' } },
+  { name: '天使翅膀',     upper: 0x1D4D0, lower: 0x1D4EA, digit: 0x1D7CE, wrap: ['꒰ঌ ', ' ໒꒱'] },
+  { name: '故障體',       mark: '\u0337' },
+  { name: '倒立咒語',     flip: true, special: swap(
+      'abcdefghijkmnpqrtuvwyABCDEFGJKLMPRTUVWY12345679!?.,()',
+      'ɐqɔpǝɟƃɥᴉɾʞɯudbɹʇnʌʍʎ∀ᗺƆᗡƎℲ⅁ſꓘ⅂WԀᴚ⊥∩ΛM⅄ƖᄅƐㄣϛ9ㄥ6¡¿˙‘)(') },
+  { name: '細哥德體',     upper: 0x1D504, lower: 0x1D51E, special: { C: 'ℭ', H: 'ℌ', I: 'ℑ', R: 'ℜ', Z: 'ℨ' } },
+  { name: '小型大寫',     special: swap('abcdefghijklmnopqrstuvwyz', 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡʏᴢ') },
+  { name: '方框',         upper: 0x1F130, lower: 0x1F130 },
+  { name: '粗斜體',       upper: 0x1D468, lower: 0x1D482, digit: 0x1D7CE },
+  { name: '粗哥德體',     upper: 0x1D56C, lower: 0x1D586, digit: 0x1D7CE },
+  { name: '空心體',       upper: 0x1D538, lower: 0x1D552, digit: 0x1D7D8, special: { C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ' } },
+  { name: '斜體',         upper: 0x1D434, lower: 0x1D44E, special: { h: 'ℎ' } },
+  { name: '細斜體',       upper: 0x1D608, lower: 0x1D622, digit: 0x1D7E2 },
+  { name: '簡約體',       upper: 0x1D5A0, lower: 0x1D5BA, digit: 0x1D7E2 },
+  { name: '黑底圓圈',     upper: 0x1F150, lower: 0x1F150, digit: 0x2775, special: { 0: '⓿' } },
+  { name: '手寫體',       upper: 0x1D49C, lower: 0x1D4B6, special: Object.assign(pick('BEFHILMR', 0x1D434, 'A'), pick('ego', 0x1D44E, 'a')) },
+  { name: '圓圈',         upper: 0x24B6,  lower: 0x24D0,  digit: 0x245F, special: { 0: '⓪', M: 'Ⓜ\uFE0E' } },
+  { name: '粗手寫體',     upper: 0x1D4D0, lower: 0x1D4EA, digit: 0x1D7CE },
+  { name: '粗體',         upper: 0x1D400, lower: 0x1D41A, digit: 0x1D7CE },
+  { name: '簡約粗體',     upper: 0x1D5D4, lower: 0x1D5EE, digit: 0x1D7EC },
+  { name: '簡約粗斜體',   upper: 0x1D63C, lower: 0x1D656, digit: 0x1D7EC },
+  { name: '打字機',       upper: 0x1D670, lower: 0x1D68A, digit: 0x1D7F6 }
+];
+var SAMPLE = 'baybay witch';
+
+function toFont(text, font) {
+  var out = Array.from(text).map(function (c) {
+    if (font.special && font.special[c]) return font.special[c];
+    var code = c.charCodeAt(0);
+    if (font.upper && /^[A-Z]$/.test(c)) return String.fromCodePoint(font.upper + code - 65);
+    if (font.lower && /^[a-z]$/.test(c)) return String.fromCodePoint(font.lower + code - 97);
+    if (font.digit && /^[0-9]$/.test(c)) return String.fromCodePoint(font.digit + code - 48);
+    return font.mark && c.trim() ? c + font.mark : c;
+  });
+  if (font.flip) out.reverse();
+  return font.wrap ? font.wrap[0] + out.join('') + font.wrap[1] : out.join('');
+}
+
+var typeBox = document.getElementById('type');
+var fontOutputs = FONTS.map(function (font) {
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'symbol font';
+  button.title = '點擊複製';
+  var label = document.createElement('small');
+  label.textContent = font.name;
+  var output = document.createElement('span');
+  button.appendChild(label);
+  button.appendChild(output);
+  button.addEventListener('click', function () { copySymbol(output.textContent); });
+  document.getElementById('fonts').appendChild(button);
+  return output;
+});
+function renderFonts() {
+  var text = typeBox.value.trim() ? typeBox.value : SAMPLE;
+  FONTS.forEach(function (font, i) { fontOutputs[i].textContent = toFont(text, font); });
+}
+typeBox.addEventListener('input', renderFonts);
+renderFonts();
+
+var tip = document.getElementById('tip');
+function showTip(button, text) {
+  tip.textContent = text;
+  var box = button.getBoundingClientRect();
+  var left = box.left + box.width / 2 - tip.offsetWidth / 2;
+  var top = box.top - tip.offsetHeight - 8;
+  tip.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = (top < 8 ? box.bottom + 8 : top) + 'px'; /* 上面放不下就改放下面 */
+  tip.classList.add('show');
+}
+function hideTip() { tip.classList.remove('show'); }
+window.addEventListener('scroll', hideTip, { passive: true });
+
+var root = document.getElementById('symbols');
+CATEGORIES.forEach(function (cat) {
+  var section = document.createElement('section');
+  section.className = 'category';
+
+  var title = document.createElement('h2');
+  title.className = 'category-title';
+  title.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[cat.icon] + '</svg>';
+  title.appendChild(document.createTextNode(cat.name));
+
+  var grid = document.createElement('div');
+  grid.className = 'grid';
+  cat.symbols.forEach(function (symbol) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = Array.from(symbol.replace(/[\uFE0E\uFE0F]/g, '')).length > 1 ? 'symbol long' : 'symbol';
+    var text = document.createElement('span');
+    text.textContent = symbol;
+    button.appendChild(text);
+    if (NOTES[symbol]) {
+      button.setAttribute('aria-label', '點擊複製: ' + symbol + '，' + NOTES[symbol]);
+      button.addEventListener('mouseenter', function () { showTip(button, NOTES[symbol]); });
+      button.addEventListener('focus', function () { showTip(button, NOTES[symbol]); });
+      button.addEventListener('mouseleave', hideTip);
+      button.addEventListener('blur', hideTip);
+    } else {
+      button.title = '點擊複製: ' + symbol;
+    }
+    button.addEventListener('click', function () { copySymbol(symbol); });
+    grid.appendChild(button);
+  });
+
+  section.appendChild(title);
+  section.appendChild(grid);
+  root.appendChild(section);
+});
+
+/* 長符號量一下實際寬度，需要幾格就佔幾格 */
+function fitLong() {
+  document.querySelectorAll('.grid').forEach(function (grid) {
+    var style = getComputedStyle(grid);
+    var columns = style.gridTemplateColumns.split(' ');
+    var gap = parseFloat(style.columnGap);
+    var cell = parseFloat(columns[0]) + gap;
+    grid.querySelectorAll('.long').forEach(function (button) {
+      var text = button.firstChild;
+      text.style.fontSize = '';
+      var width = text.getBoundingClientRect().width;
+      var room = columns.length * cell - gap - 22;
+      if (width > room) { text.style.fontSize = room / width + 'em'; width = room; } /* 比整排還寬就縮小 */
+      var need = width + 22 + gap;
+      button.style.gridColumn = 'span ' + Math.min(columns.length, Math.max(1, Math.ceil(need / cell)));
+    });
+  });
+}
+fitLong();
+window.addEventListener('resize', fitLong);
+</script>
+</body>
+</html>
