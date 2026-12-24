@@ -31,7 +31,7 @@ const widgets = [
         title: '設計師提案小幫手',
         description: '快速排列作品圖、加浮水印、調間距，產出好看的提案版面。',
         image: '/card-present.png',
-        hoverImage: '/card-present-hover.png',
+        hoverImage: '/card-present-hover.jpg',
         icon: '🖼️',
         path: './present-helper/index.html',
     },

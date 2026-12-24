@@ -1,5 +1,13 @@
 # 小工具大幫手 — 更新紀錄
 
+## V4.7 — 2026-12-24
+
+### 首頁
+
+- 6 張小卡的標題換回原本的手剪感字體 KG HAPPY Solid：PAPER POSTER、HOLO FOIL、INSTA WORDS、COLOR PALETTE、QR STUDIO、WITCH SYMBOLS（之前誤用 Outfit）
+- 設計師提案小幫手的「滑過去看成品」換成實際作品
+- `CLAUDE.md` 的卡片字體規則一併改正，之後新增的卡片才會一致
+
 ## V4.6 — 2026-12-24
 
 ### 首頁
